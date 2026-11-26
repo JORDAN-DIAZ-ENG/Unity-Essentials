@@ -44,10 +44,35 @@ AudioManager.PlaySfx(Sfx.ShieldCrack, volume: 0.6f);
 // Positioned in the world, so it pans and falls off with distance.
 AudioManager.PlaySfxAt(Sfx.FootstepsGrass, transform.position);
 
-// Looping effects hand back the source so you can stop them.
-var hum = AudioManager.PlaySfxLooping(Sfx.EngineHum);
-AudioManager.StopSfx(hum);
 ```
+
+## Looping sounds
+
+Engines, tread rumble, a charging beam: anything that plays continuously and is
+driven every frame. `StartLoop` hands back an `SfxLoop` to steer it:
+
+```csharp
+SfxLoop engine = AudioManager.StartLoop(Sfx.ForkliftIdle, transform, fadeIn: 0.2f);
+
+engine.Pitch = Mathf.Lerp(0.8f, 1.6f, rpm);  // multiplies the bank pitch; warp applies on top
+engine.Volume = throttle;                    // times Master, Sfx and the entry trim
+
+engine.Stop(fadeOut: 0.3f);
+```
+
+- Loops play on sources of their own, never on the one-shot voices, so a burst of
+  effects can never steal a loop and many loops can never silence effects. There
+  is no cap; a warning is logged once if more than 16 are live, which usually
+  means a `StartLoop` without a `Stop`.
+- Pass a transform to play in 3D at its position (updated every frame); pass null
+  for 2D. If the transform is destroyed, the loop stops itself.
+- Loops always follow the warp, like music, and changes to the volume sliders reach
+  them straight away. Fades use unscaled time, so they run during a pause.
+- After `Stop`, every member of the handle does nothing, so holding on to an old
+  handle is harmless.
+
+`PlaySfxLooping` is obsolete: its loop shares the one-shot voices and ignores the
+warp and live volume changes.
 
 Music loops by default and crossfades if you ask it to:
 
@@ -111,6 +136,6 @@ AudioManager.ClearWarp();
 
 Passing `warpNewSounds: false` lets sounds started during the warp cut through
 cleanly. That includes sounds started earlier in the same frame, so the order of
-"play the hit" and "start the warp" doesn't matter. Music always warps. Juice
+"play the hit" and "start the warp" doesn't matter. Music and loops always warp. Juice
 drives this automatically during hitstop and slow motion; see [Audio warp](Juice.md#audio-warp-with-essentialaudio).
 

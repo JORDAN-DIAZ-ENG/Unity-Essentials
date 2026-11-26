@@ -34,7 +34,7 @@ https://github.com/JORDAN-DIAZ-ENG/Unity-Essentials.git
 To pin a version, append a tag:
 
 ```
-https://github.com/JORDAN-DIAZ-ENG/Unity-Essentials.git#v0.3.0
+https://github.com/JORDAN-DIAZ-ENG/Unity-Essentials.git#v0.4.0
 ```
 
 Or add it straight to `Packages/manifest.json`:
@@ -42,6 +42,14 @@ Or add it straight to `Packages/manifest.json`:
 ```json
 "com.jordan-diaz-eng.essentials": "https://github.com/JORDAN-DIAZ-ENG/Unity-Essentials.git"
 ```
+
+## Using it with an AI agent
+
+[`Skills~/unity-essentials`](Skills~/unity-essentials) is an agent skill (Claude
+Code format). It teaches an agent which module to reach for, the package's rules
+(never write `Time.timeScale`, no managers in the scene, sounds by folder), and
+how to verify features in the live Editor through the `unity` CLI rather than
+Unity MCP. Copy the folder into the game project's `.claude/skills/` to enable it.
 
 ## Developing it
 

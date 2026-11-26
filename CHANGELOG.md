@@ -4,6 +4,42 @@ All notable changes to this package are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-11-26
+
+Looping sounds you can drive every frame, for engines, treads, hydraulics and
+beepers.
+
+### Added
+
+- `AudioManager.StartLoop(sfx, followTarget, volume, fadeIn)` returns an `SfxLoop`
+  handle with `Pitch`, `Volume`, `IsPlaying` and `Stop(fadeOut)`.
+  - Loops play on sources of their own, separate from the one-shot voices, so a
+    burst of effects can never steal a loop and many loops can never silence
+    effects. There is no cap; a warning is logged once when more than 16 loops
+    are live, to catch a `StartLoop` with no `Stop`.
+  - With a follow target the loop plays in 3D at the target's position, updated
+    every frame, and stops itself if the target is destroyed. With none it plays
+    in 2D.
+  - `Pitch` multiplies the pitch rolled from the bank entry, and the warp applies
+    on top, so a game-set pitch survives hitstop and slow motion. Loops always
+    warp, like music, even under `SetWarp(..., warpNewSounds: false)`.
+  - `Volume` is mixed with the master, effects and entry volumes, and slider
+    changes reach playing loops straight away. Fades use unscaled time.
+  - After `Stop`, every member of the handle is a no-op, so a stale handle can
+    never touch a source another loop has reused.
+- PlayMode tests for the audio loops (`Essential.Audio.Tests`).
+
+### Changed
+
+- Changing `AudioManager.SfxVolume` now re-applies the volume to playing loops
+  (it previously only affected sounds started afterwards).
+
+### Deprecated
+
+- `AudioManager.PlaySfxLooping`. Use `StartLoop`: the old loop shares the
+  one-shot voices, so it can be stolen, and it ignores live volume changes and
+  resets its pitch whenever the warp changes.
+
 ## [0.3.0] - 2026-11-25
 
 Five new modules (Core, Camera, Procedural Animation, Debug and Menu) and an

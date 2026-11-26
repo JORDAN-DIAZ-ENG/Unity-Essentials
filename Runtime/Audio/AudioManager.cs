@@ -80,8 +80,8 @@ namespace Essential.Audio
 
         /// <summary>
         /// Overall volume, multiplied into both music and effects. Changes take
-        /// effect on the currently playing music immediately and on effects as they
-        /// are triggered. The three volumes are game settings (see <see cref="SettingKeys"/>),
+        /// effect on the currently playing music and loops immediately and on
+        /// one-shot effects as they are triggered. The three volumes are game settings (see <see cref="SettingKeys"/>),
         /// so they save and restore themselves.
         /// </summary>
         public static float MasterVolume
@@ -94,7 +94,7 @@ namespace Essential.Audio
         public static float SfxVolume
         {
             get { EnsureVolumes(); return _sfxVolume; }
-            set { EnsureVolumes(); _sfxVolume = Mathf.Clamp01(value); }
+            set { EnsureVolumes(); _sfxVolume = Mathf.Clamp01(value); RefreshVolume(); }
         }
 
         /// <summary>Volume for music only.</summary>
@@ -132,10 +132,46 @@ namespace Essential.Audio
         }
 
         /// <summary>
-        /// Starts a looping sound effect, for things like an engine hum or a
-        /// charging beam. The caller owns the returned source and is responsible for
-        /// calling <see cref="StopSfx"/> on it.
+        /// Starts a looping sound effect, for things like an engine, a tread rumble
+        /// or a charging beam, and hands back a handle to drive it with.
+        ///
+        /// <code>
+        /// SfxLoop engine = AudioManager.StartLoop(Sfx.ForkliftIdle, transform, fadeIn: 0.2f);
+        /// engine.Pitch = 1.2f;
+        /// engine.Stop(fadeOut: 0.3f);
+        /// </code>
+        ///
+        /// Loops play on sources of their own, separate from the one-shot voices, so
+        /// neither can steal from or starve the other. They always follow the warp,
+        /// like music, and live volume changes reach them straight away.
         /// </summary>
+        /// <param name="sfx">A generated constant such as <c>Sfx.Heal</c>, or a serialized <see cref="SfxRef"/>.</param>
+        /// <param name="followTarget">
+        /// The loop plays in 3D at this transform's position, updated every frame, and
+        /// stops itself if the transform is destroyed. Pass null for a 2D loop.
+        /// </param>
+        /// <param name="volume">The loop's starting <see cref="SfxLoop.Volume"/>.</param>
+        /// <param name="fadeIn">Unscaled seconds to fade up from silence.</param>
+        /// <param name="clipIndex">Which variant to play. Leave at -1 to pick at random.</param>
+        /// <returns>The loop, or null if it could not play.</returns>
+        public static SfxLoop StartLoop(SfxRef sfx, Transform followTarget = null, float volume = 1f,
+                                        float fadeIn = 0f, int clipIndex = -1)
+        {
+            var entry = ResolveSfx(sfx);
+            if (entry == null) return null;
+
+            var runtime = AudioRuntime.Get();
+            if (runtime == null) return null;
+
+            return runtime.StartLoop(entry, followTarget, volume, fadeIn, clipIndex);
+        }
+
+        /// <summary>
+        /// Starts a looping sound effect on a one-shot voice. The caller owns the
+        /// returned source and is responsible for calling <see cref="StopSfx"/> on it.
+        /// </summary>
+        [System.Obsolete("Use AudioManager.StartLoop instead. This loop shares the one-shot voices, " +
+                  "so a burst of effects can steal it, and it ignores the warp and volume changes.")]
         public static AudioSource PlaySfxLooping(SfxRef sfx, float volume = 1f, int clipIndex = -1)
         {
             return PlaySfxInternal(sfx, volume, clipIndex, null, loop: true);
@@ -236,7 +272,7 @@ namespace Essential.Audio
         /// new sound cut cleanly through, such as the impact that caused a hitstop.
         /// That includes sounds started earlier in the same frame, so the order of
         /// "play the hit sound" and "start the warp" does not matter. Those sounds
-        /// then stay unwarped until they finish. Music always warps.
+        /// then stay unwarped until they finish. Music and loops always warp.
         /// </param>
         public static void SetWarp(float pitchScale, float lowPassCutoffHz, bool warpNewSounds)
         {
@@ -381,7 +417,10 @@ namespace Essential.Audio
         static void RefreshVolume()
         {
             var runtime = AudioRuntime.Existing;
-            if (runtime != null) runtime.RefreshBgmVolume();
+            if (runtime == null) return;
+
+            runtime.RefreshBgmVolume();
+            runtime.RefreshLoopVolumes();
         }
 
         static void WarnNoBank()

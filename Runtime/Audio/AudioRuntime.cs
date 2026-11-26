@@ -6,7 +6,7 @@ namespace Essential.Audio
 {
     /// <summary>
     /// The scene-side half of the audio system: owns the AudioSources, the voice
-    /// pool and the music crossfade coroutines.
+    /// pool, the loop sources and the music crossfade coroutines.
     ///
     /// It builds itself on first use, so a project never has to place a prefab or
     /// remember to add a manager to the first scene. Game code talks to
@@ -24,14 +24,14 @@ namespace Essential.Audio
         /// <summary>
         /// One source the warp can bend: its low-pass filter, the pitch it would
         /// play at unwarped, when its current sound started, and whether that sound
-        /// is exempt from the warp.
+        /// is exempt from the warp. Music and loops always warp.
         /// </summary>
         sealed class WarpTarget
         {
             public AudioSource Source;
             public AudioLowPassFilter Filter;
             public float BasePitch = 1f;
-            public bool IsMusic;
+            public bool AlwaysWarps;
             public int StartFrame;
             public bool IsExempt;
         }
@@ -42,6 +42,14 @@ namespace Essential.Audio
         AudioBank _bank;
         AudioSource[] _sfxVoices;
         int _nextVoice;
+
+        // Loops never share the one-shot voices. Their sources come from their own
+        // free list, which grows on demand, so neither kind can starve the other.
+        const int LoopCountWorthWarning = 16;
+        readonly List<SfxLoop> _liveLoops = new List<SfxLoop>();
+        readonly Stack<AudioSource> _freeLoopSources = new Stack<AudioSource>();
+        int _loopSourcesCreated;
+        bool _warnedAboutLoopCount;
 
         // Two music sources so one can fade out while the other fades in.
         AudioSource _bgmA;
@@ -229,12 +237,12 @@ namespace Essential.Audio
         /// Records a source's own pitch as it starts a sound, then bends it by the
         /// current warp, so the warp always scales from the pitch the bank picked.
         /// </summary>
-        void BeginWarp(AudioSource source, bool isMusic)
+        void BeginWarp(AudioSource source, bool alwaysWarps)
         {
             if (!_warpTargetBySource.TryGetValue(source, out var target)) return;
 
             target.BasePitch = source.pitch;
-            target.IsMusic = isMusic;
+            target.AlwaysWarps = alwaysWarps;
             target.StartFrame = Time.frameCount;
             target.IsExempt = false;
             ApplyWarp(target);
@@ -246,7 +254,7 @@ namespace Essential.Audio
 
             // Exemption sticks for the rest of the sound, so an impact stays crisp
             // even as the warp that spared it eases out.
-            if (!target.IsMusic && AudioManager.ShouldExemptNewSound && target.StartFrame >= AudioManager.ExemptSoundsFromFrame)
+            if (!target.AlwaysWarps && AudioManager.ShouldExemptNewSound && target.StartFrame >= AudioManager.ExemptSoundsFromFrame)
                 target.IsExempt = true;
 
             if (target.IsExempt)
@@ -310,10 +318,10 @@ namespace Essential.Audio
             if (voice == null) return null;
 
             voice.clip = clip;
-            voice.volume = SfxVolumeFor(entry, volumeScale);
+            voice.volume = SfxVolumeFor(entry.Volume, volumeScale);
             voice.pitch = entry.PickPitch();
             voice.loop = loop;
-            BeginWarp(voice, isMusic: false);
+            BeginWarp(voice, alwaysWarps: false);
 
             if (position.HasValue)
             {
@@ -332,15 +340,158 @@ namespace Essential.Audio
 
         // Volume comes from AudioManager rather than straight off the bank asset, so
         // that a slider changed during play is respected without editing the asset.
-        static float SfxVolumeFor(AudioEntry entry, float volumeScale)
+        static float SfxVolumeFor(float entryVolume, float volumeScale)
         {
             return Mathf.Clamp01(AudioManager.MasterVolume * AudioManager.SfxVolume
-                                 * entry.Volume * volumeScale);
+                                 * entryVolume * volumeScale);
         }
 
         static float BgmVolumeFor(float volumeScale)
         {
             return Mathf.Clamp01(AudioManager.MasterVolume * AudioManager.BgmVolume * volumeScale);
+        }
+
+        // ------------------------------------------------------------------
+        // Loops
+        // ------------------------------------------------------------------
+
+        internal int LiveLoopCount => _liveLoops.Count;
+        internal int FreeLoopSourceCount => _freeLoopSources.Count;
+
+        internal SfxLoop StartLoop(AudioEntry entry, Transform followTarget, float volumeScale, float fadeIn, int clipIndex)
+        {
+            var clip = entry.GetClip(clipIndex);
+            if (clip == null) return null;
+
+            var source = TakeLoopSource();
+            var loop = new SfxLoop(this, entry.Key, source, followTarget, entry.PickPitch(), entry.Volume, volumeScale);
+            _liveLoops.Add(loop);
+            WarnOnceIfLoopsLeak();
+
+            source.clip = clip;
+            source.loop = true;
+            source.spatialBlend = loop.HasFollowTarget ? 1f : 0f;
+            source.outputAudioMixerGroup = _bank != null ? _bank.SfxMixerGroup : null;
+            MoveToFollowTarget(loop);
+
+            // Loops always warp, like music. A loop is a bed that runs across the
+            // hitstop, so a "cut through" exemption would leave it stuck crisp for
+            // as long as it plays.
+            source.pitch = loop.EntryPitch;
+            BeginWarp(source, alwaysWarps: true);
+            RefreshLoopPitch(loop);
+
+            if (fadeIn > 0f)
+            {
+                loop.Fade = 0f;
+                loop.FadePerSecond = 1f / fadeIn;
+            }
+
+            RefreshLoopVolume(loop);
+            source.Play();
+            return loop;
+        }
+
+        internal void StopLoop(SfxLoop loop, float fadeOut)
+        {
+            loop.IsStopRequested = true;
+
+            if (fadeOut <= 0f)
+            {
+                ReleaseLoop(loop);
+                return;
+            }
+
+            loop.FadeTarget = 0f;
+            loop.FadePerSecond = 1f / fadeOut;
+        }
+
+        internal void RefreshLoopPitch(SfxLoop loop)
+        {
+            if (loop.Source == null) return;
+            if (!_warpTargetBySource.TryGetValue(loop.Source, out var target)) return;
+
+            target.BasePitch = loop.EntryPitch * loop.Pitch;
+            ApplyWarp(target);
+        }
+
+        internal void RefreshLoopVolume(SfxLoop loop)
+        {
+            if (loop.Source == null) return;
+
+            loop.Source.volume = SfxVolumeFor(loop.EntryVolume, loop.Volume * loop.Fade);
+        }
+
+        /// <summary>Re-applies the mixed volume to every loop after a global volume change.</summary>
+        internal void RefreshLoopVolumes()
+        {
+            for (int i = 0; i < _liveLoops.Count; i++) RefreshLoopVolume(_liveLoops[i]);
+        }
+
+        // LateUpdate so a loop reads its target after the target has moved this frame.
+        void LateUpdate()
+        {
+            for (int i = _liveLoops.Count - 1; i >= 0; i--) TickLoop(_liveLoops[i]);
+        }
+
+        void TickLoop(SfxLoop loop)
+        {
+            bool lostFollowTarget = loop.HasFollowTarget && loop.FollowTarget == null;
+            if (loop.Source == null || lostFollowTarget)
+            {
+                loop.IsStopRequested = true;
+                ReleaseLoop(loop);
+                return;
+            }
+
+            MoveToFollowTarget(loop);
+            if (Mathf.Approximately(loop.Fade, loop.FadeTarget)) return;
+
+            loop.Fade = Mathf.MoveTowards(loop.Fade, loop.FadeTarget, loop.FadePerSecond * Time.unscaledDeltaTime);
+            RefreshLoopVolume(loop);
+
+            if (loop.IsStopRequested && loop.Fade <= 0f) ReleaseLoop(loop);
+        }
+
+        static void MoveToFollowTarget(SfxLoop loop)
+        {
+            if (loop.HasFollowTarget) loop.Source.transform.position = loop.FollowTarget.position;
+        }
+
+        AudioSource TakeLoopSource()
+        {
+            while (_freeLoopSources.Count > 0)
+            {
+                var pooled = _freeLoopSources.Pop();
+                if (pooled != null) return pooled;
+            }
+
+            return CreateSource("SFX Loop " + _loopSourcesCreated++);
+        }
+
+        void ReleaseLoop(SfxLoop loop)
+        {
+            _liveLoops.Remove(loop);
+
+            var source = loop.Source;
+            loop.Source = null;
+            if (source == null) return;
+
+            source.Stop();
+            source.clip = null;
+            source.loop = false;
+            source.transform.localPosition = Vector3.zero;
+            _freeLoopSources.Push(source);
+        }
+
+        void WarnOnceIfLoopsLeak()
+        {
+            if (_warnedAboutLoopCount || _liveLoops.Count <= LoopCountWorthWarning) return;
+
+            _warnedAboutLoopCount = true;
+            Debug.LogWarning($"[Essential.Audio] {_liveLoops.Count} looping sounds are playing at once. " +
+                             "A loop that is never stopped keeps its source forever, so check that every " +
+                             "StartLoop has a matching Stop.");
         }
 
         // ------------------------------------------------------------------
@@ -379,7 +530,7 @@ namespace Essential.Audio
 
             // Music always warps: it is the bed the whole soundscape sits on, and a
             // track that ignored a slow-motion moment would break it.
-            BeginWarp(incoming, isMusic: true);
+            BeginWarp(incoming, alwaysWarps: true);
             incoming.volume = fadeIn > 0f ? 0f : BgmTargetVolume;
             incoming.Play();
 
