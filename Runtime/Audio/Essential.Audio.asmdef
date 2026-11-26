@@ -1,7 +1,9 @@
 {
     "name": "Essential.Audio",
     "rootNamespace": "Essential.Audio",
-    "references": [],
+    "references": [
+        "Essential.Core"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

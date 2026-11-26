@@ -108,6 +108,30 @@ namespace Essential.Juice
         [Range(0.01f, 1f)]
         [SerializeField] float _flashSeconds = 0.08f;
 
+        [Header("Audio Warp (with Essential.Audio)")]
+        [Tooltip("Muffle and bend sound played through Essential.Audio during hitstop and slow motion.")]
+        [SerializeField] bool _audioWarpEnabled = true;
+
+        [Tooltip("Pitch multiplier during a hitstop. Sounds started during the hitstop, such as the impact itself, are left crisp.")]
+        [Range(0.1f, 1f)]
+        [SerializeField] float _hitstopAudioPitch = 0.85f;
+
+        [Tooltip("Low-pass cutoff during a hitstop, in Hz. Lower sounds more muffled; 22000 turns the muffle off.")]
+        [Range(100f, 22000f)]
+        [SerializeField] float _hitstopLowPassHz = 1000f;
+
+        [Tooltip("Real-time seconds for sound to clear after a hitstop ends. A short tail stops the release sounding like a click.")]
+        [Range(0f, 1f)]
+        [SerializeField] float _hitstopAudioRecoverSeconds = 0.2f;
+
+        [Tooltip("How far pitch follows slow motion. 0 keeps pitch; 1 drops it exactly with time, so 0.2x time is 0.2x pitch.")]
+        [Range(0f, 1f)]
+        [SerializeField] float _slowMotionAudioPitchFollow = 0.5f;
+
+        [Tooltip("Low-pass cutoff at the deepest slow motion, in Hz. It opens back up as slow motion eases out; 22000 turns the muffle off.")]
+        [Range(100f, 22000f)]
+        [SerializeField] float _slowMotionLowPassHz = 3000f;
+
         [Header("Screen Effects (URP only)")]
         [Tooltip("Pulse post-processing with trauma, so shakes also smear and darken the screen. Needs URP, and Post Processing ticked on the camera.")]
         [SerializeField] bool _screenEffectsEnabled = true;
@@ -141,6 +165,12 @@ namespace Essential.Juice
         public float PunchDampingRatio => _punchDampingRatio;
         public Color FlashColor => _flashColor;
         public float FlashSeconds => _flashSeconds;
+        public bool AudioWarpEnabled => _audioWarpEnabled;
+        public float HitstopAudioPitch => _hitstopAudioPitch;
+        public float HitstopLowPassHz => _hitstopLowPassHz;
+        public float HitstopAudioRecoverSeconds => _hitstopAudioRecoverSeconds;
+        public float SlowMotionAudioPitchFollow => _slowMotionAudioPitchFollow;
+        public float SlowMotionLowPassHz => _slowMotionLowPassHz;
         public bool ScreenEffectsEnabled => _screenEffectsEnabled;
         public float MaxChromaticAberration => _maxChromaticAberration;
         public float MaxVignette => _maxVignette;

@@ -4,6 +4,94 @@ All notable changes to this package are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-11-25
+
+Five new modules (Core, Camera, Procedural Animation, Debug and Menu) and an
+audio warp that reacts to hitstop and slow motion. Core is the shared foundation
+every module now builds on.
+
+### Added
+
+- `Essential.Core` assembly (namespace `Essential`), the foundation every other
+  module references. It depends on nothing.
+  - `GameTime`, the one owner of `Time.timeScale`. It combines the game's own
+    `Scale`, pause requests by key (each pauser releases only its own) and the
+    hitstop and slow-motion layer from Juice, so a pause menu, the debug pause
+    and a hitstop can never undo each other.
+  - `GameSettings`, `GameSetting` and `SettingKeys`: settings registered by key,
+    saved to PlayerPrefs and applied the moment they are registered. Fullscreen,
+    resolution, quality and vsync are registered for you.
+  - Maths Unity leaves out: `Smooth.Factor` for frame-rate independent smoothing,
+    `Vector3Spring` and `Vector4Spring` (substepped damped springs with `Kick`,
+    `StepUntilSettled` and `ClampDistance`), and `Ease`/`EaseType`. Static methods
+    and structs only, with no allocation.
+- `Essential.Camera` assembly (namespace `Essential.Cameras`) with `OrbitCamera`, a
+  third-person camera that orbits a target, follows it smoothly and pulls in when
+  walls block the view. It reads no input; the game feeds it through `Look`, so it
+  works with any input system. `FollowHeading` eases it round behind a moving
+  target once the player stops looking around, and `SetFraming` with a
+  `CameraFraming` pulls back, looks ahead or widens the view. Juice shake composes
+  on top with no setup.
+- `Essential.ProceduralAnimation` assembly for animating any skeleton in code.
+  `TwoBoneIk` solves shoulder-elbow-wrist or hip-knee-ankle limbs analytically,
+  with a pole for the bend and a clamp at full stretch. `TwoBoneIkChain` drives
+  three rig transforms, reading bone lengths and axes from the bind pose.
+  `BoneAim` turns a bone to face a frame whatever its local axes are.
+- `Essential.Debug` assembly (namespace `Essential.Debugging`): an IMGUI debug bar
+  that opens with backquote or L3 + R3. Game code registers `Button`, `Toggle`,
+  `Slider`, `Watch` and free-form `Panel` items by path, optionally tied to an
+  owner object so they clean up when it is destroyed. It exists only in the editor
+  and development builds; `ESSENTIAL_DEBUG_MENU` forces it on.
+  - Pinning: any group can be pinned as a floating panel that stays on screen with
+    the bar closed, from its dropdown header or with `DebugMenu.Pin`. Panels stack,
+    can be dragged, and the layout is remembered between sessions.
+  - Built-in Stats, Time (pause, single-frame step, time scale) and Scenes menus.
+    The `Essential.Debug.Juice` and `Essential.Debug.Audio` bridges add Juice and
+    Audio menus, the latter with a searchable sound browser.
+  - Optional `DebugMenuSettings` asset, created by
+    `Tools > Essential > Debug > Set Up Debug Menu`.
+- `Essential.Menu` assembly (namespace `Essential.Menus`): uGUI menus built on a
+  `MenuStack` of `MenuScreen`s. It handles the back button, keeps focus on the top
+  screen, remembers each screen's selection, pauses through `GameTime`, and creates
+  an EventSystem if the scene has none.
+  - `MenuItem` adds themed colors and fonts, spring-driven selection and press
+    motion, staggered entrances and sounds to any uGUI selectable. Also included:
+    `MenuChoice` (left/right option row), `MenuCursor` (springing highlight),
+    `MenuStyle` (theme roles for plain graphics), `MenuSkew` (slanted shapes),
+    `MenuSlantedLayout` (a vertical layout whose rows follow a slanted panel),
+    `MenuOpener`, `MenuActions` and `MenuConfirm`.
+  - `MenuTheme` asset covering colors, fonts, skew, transitions, selection springs
+    and sound keys. Switching `MenuStack.Theme` restyles every open menu.
+  - `MenuBinding` connects a Slider, Toggle or `MenuChoice` to a game setting by
+    key, so a settings screen needs no code. The `Essential.Menu.Audio` bridge
+    plays menu sounds through `AudioManager`.
+  - `Tools > Essential > Menu` items that write Simple and Stylish themes,
+    Pause/Settings/Confirm screen templates and a demo scene into the project,
+    importing TextMeshPro essentials if needed.
+- `AudioManager.SetWarp` and `ClearWarp`: bend all playing audio with a pitch
+  multiplier and a low-pass muffle, optionally sparing sounds started during the
+  warp. Music always warps. Useful on its own, for example to muffle sound behind
+  a pause menu.
+- `Essential.Juice.Audio`, a bridge that warps audio during hitstop (muffle and
+  pitch dip, with the impact sound left crisp) and slow motion (pitch and muffle
+  that follow time). On by default; tuned under **Audio Warp** on `JuiceSettings`.
+- `PuffEmitter` in Juice: soft dust puffs on demand with `Puff(position, strength)`.
+  It builds its own particle system and material, so it works with no art set up.
+- `Juice.SlowMotionTimeScale`, the current slow-motion multiplier.
+- One guide per module under `Documentation~`; the README is now an overview that
+  links to them.
+- Edit-mode tests for Core's maths and `GameTime`, and for the IK solvers.
+
+### Changed
+
+- **The package now requires Unity 6 (6000.0)** and depends on `com.unity.ugui`
+  2.0, which bundles TextMeshPro.
+- Hitstop and slow motion are now a layer of `GameTime`. `Juice.TimeScale` keeps
+  working and is the same value as `GameTime.Scale`.
+- Audio volumes and Juice's `ShakeIntensity` and `HitstopEnabled` now save and
+  restore themselves as game settings, applied before the first scene loads. A
+  game that saved these itself can drop that code.
+
 ## [0.2.0] - 2026-10-10
 
 ### Added

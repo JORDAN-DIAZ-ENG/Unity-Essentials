@@ -1,0 +1,17 @@
+{
+    "name": "Essential.Juice.Audio",
+    "rootNamespace": "Essential.Juice.Audio",
+    "references": [
+        "Essential.Juice",
+        "Essential.Audio"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -29,6 +29,17 @@ namespace Essential.Audio
         static float _bgmVolume = 1f;
         static bool _volumesSeeded;
 
+        // AudioSource pitch is limited to ±3, and a pitch of zero stops playback
+        // dead rather than slowing it.
+        const float MinWarpPitch = 0.05f;
+        const float MaxWarpPitch = 3f;
+        const float MinWarpCutoffHz = 10f;
+
+        static float _warpPitchScale = 1f;
+        static float _warpCutoffHz = NoFilterCutoffHz;
+        static bool _warpNewSounds = true;
+        static int _exemptSoundsFromFrame;
+
         /// <summary>
         /// The active bank. Resolved from Resources on first use; assign it
         /// directly to swap banks at runtime or to inject a fixture in a test.
@@ -70,7 +81,8 @@ namespace Essential.Audio
         /// <summary>
         /// Overall volume, multiplied into both music and effects. Changes take
         /// effect on the currently playing music immediately and on effects as they
-        /// are triggered. Persisting this to PlayerPrefs is the game's job.
+        /// are triggered. The three volumes are game settings (see <see cref="SettingKeys"/>),
+        /// so they save and restore themselves.
         /// </summary>
         public static float MasterVolume
         {
@@ -199,6 +211,63 @@ namespace Essential.Audio
         }
 
         // ------------------------------------------------------------------
+        // Warp
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// The low-pass cutoff that means "no filtering". Unity's low-pass filter
+        /// tops out here, which is above the range of human hearing anyway.
+        /// </summary>
+        public const float NoFilterCutoffHz = 22000f;
+
+        /// <summary>True while a warp is bending pitch or filtering sound.</summary>
+        public static bool IsWarped => !Mathf.Approximately(_warpPitchScale, 1f) || _warpCutoffHz < NoFilterCutoffHz;
+
+        /// <summary>
+        /// Bends everything playing, so the soundscape can react to what is happening
+        /// on screen: muffled and slightly low during a hitstop, slowed during slow
+        /// motion, dulled behind a pause menu. Call it every frame to animate the warp,
+        /// and call <see cref="ClearWarp"/> to put sound back to normal.
+        /// </summary>
+        /// <param name="pitchScale">Multiplied onto each sound's own pitch. 1 leaves pitch alone.</param>
+        /// <param name="lowPassCutoffHz">Frequencies above this are cut. <see cref="NoFilterCutoffHz"/> leaves the sound unfiltered.</param>
+        /// <param name="warpNewSounds">
+        /// Whether sounds started while warped are warped too. Pass false to let a
+        /// new sound cut cleanly through, such as the impact that caused a hitstop.
+        /// That includes sounds started earlier in the same frame, so the order of
+        /// "play the hit sound" and "start the warp" does not matter. Those sounds
+        /// then stay unwarped until they finish. Music always warps.
+        /// </param>
+        public static void SetWarp(float pitchScale, float lowPassCutoffHz, bool warpNewSounds)
+        {
+            bool wasExemptingNewSounds = ShouldExemptNewSound;
+
+            _warpPitchScale = Mathf.Clamp(pitchScale, MinWarpPitch, MaxWarpPitch);
+            _warpCutoffHz = Mathf.Clamp(lowPassCutoffHz, MinWarpCutoffHz, NoFilterCutoffHz);
+            _warpNewSounds = warpNewSounds;
+
+            if (ShouldExemptNewSound && !wasExemptingNewSounds) _exemptSoundsFromFrame = Time.frameCount;
+
+            var runtime = AudioRuntime.Existing;
+            if (runtime != null) runtime.ApplyWarp();
+        }
+
+        /// <summary>Puts every sound back to its own pitch with no filtering.</summary>
+        public static void ClearWarp()
+        {
+            SetWarp(1f, NoFilterCutoffHz, warpNewSounds: true);
+        }
+
+        internal static float WarpPitchScale => _warpPitchScale;
+        internal static float WarpCutoffHz => _warpCutoffHz;
+
+        /// <summary>True when a sound starting now should skip the current warp.</summary>
+        internal static bool ShouldExemptNewSound => IsWarped && !_warpNewSounds;
+
+        /// <summary>The frame the current exempting warp began. Sounds started on or after it are left crisp.</summary>
+        internal static int ExemptSoundsFromFrame => _exemptSoundsFromFrame;
+
+        // ------------------------------------------------------------------
         // Lookup
         // ------------------------------------------------------------------
 
@@ -275,6 +344,19 @@ namespace Essential.Audio
             _sfxVolume = 1f;
             _bgmVolume = 1f;
             _volumesSeeded = false;
+            _warpPitchScale = 1f;
+            _warpCutoffHz = NoFilterCutoffHz;
+            _warpNewSounds = true;
+            _exemptSoundsFromFrame = 0;
+        }
+
+        // BeforeSceneLoad: saved volumes apply before the first scene makes a sound.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void RegisterSettings()
+        {
+            GameSettings.Float(SettingKeys.MasterVolume, () => MasterVolume, value => MasterVolume = value, 0f, 1f);
+            GameSettings.Float(SettingKeys.EffectsVolume, () => SfxVolume, value => SfxVolume = value, 0f, 1f);
+            GameSettings.Float(SettingKeys.MusicVolume, () => BgmVolume, value => BgmVolume = value, 0f, 1f);
         }
 
         static void ResolveBank()

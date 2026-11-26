@@ -103,7 +103,7 @@ namespace Essential.Juice
             return true;
         }
 
-        float SlowMotionMultiplier()
+        public float SlowMotionMultiplier()
         {
             if (!_isSlowMotionActive) return 1f;
             if (_slowMotionHoldRemainingSeconds > 0f) return _slowMotionScale;

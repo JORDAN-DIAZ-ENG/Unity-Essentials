@@ -18,15 +18,12 @@ namespace Essential.Juice
     /// Juice.Squash(player.visual, 0.3f);
     /// </code>
     ///
-    /// Juice owns <see cref="Time.timeScale"/> so that a hitstop can never restore
-    /// the wrong value over a pause menu. Games pause and slow down through
-    /// <see cref="TimeScale"/> instead of writing Time.timeScale directly.
+    /// Hitstop and slow motion are a layer of <see cref="GameTime"/>, multiplied on top
+    /// of the game's own time scale and pauses, so a hitstop can never restore the
+    /// wrong value over a pause menu.
     /// </summary>
     public static class Juice
     {
-        // Unity rejects time scales above this.
-        const float MaxTimeScale = 100f;
-
         static JuiceSettings _settings;
         static bool _settingsResolved;
 
@@ -38,8 +35,6 @@ namespace Essential.Juice
         // those are the game's tuning, these are one player's comfort choices.
         static float _shakeIntensity = 1f;
         static bool _hitstopEnabled = true;
-
-        static float _timeScale = 1f;
 
         /// <summary>
         /// The active settings. Resolved from Resources on first use, falling back
@@ -108,20 +103,15 @@ namespace Essential.Juice
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// The game's own time scale: set 0 to pause, 0.5 for a lasting slow-motion
-        /// power-up. Hitstop and <see cref="SlowMotion(float, float)"/> multiply on
-        /// top of this and hand it back intact when they end. Write this rather
-        /// than <see cref="Time.timeScale"/>, which Juice overwrites whenever one
-        /// of its time effects starts, changes or ends.
+        /// The game's own time scale; the same value as <see cref="GameTime.Scale"/>,
+        /// kept here for code written before GameTime existed. Hitstop and
+        /// <see cref="SlowMotion(float, float)"/> multiply on top of it and hand it back
+        /// intact when they end.
         /// </summary>
         public static float TimeScale
         {
-            get => _timeScale;
-            set
-            {
-                _timeScale = Mathf.Clamp(value, 0f, MaxTimeScale);
-                ApplyTimeScale();
-            }
+            get => GameTime.Scale;
+            set => GameTime.Scale = value;
         }
 
         /// <summary>True while a hitstop is holding time.</summary>
@@ -131,6 +121,19 @@ namespace Essential.Juice
             {
                 var runtime = JuiceRuntime.Existing;
                 return runtime != null && runtime.TimeEffects.IsHitstopActive;
+            }
+        }
+
+        /// <summary>
+        /// What slow motion is multiplying time by right now: 1 with no slow motion,
+        /// easing back up to 1 as one recovers. Excludes hitstop and <see cref="TimeScale"/>.
+        /// </summary>
+        public static float SlowMotionTimeScale
+        {
+            get
+            {
+                var runtime = JuiceRuntime.Existing;
+                return runtime != null ? runtime.TimeEffects.SlowMotionMultiplier() : 1f;
             }
         }
 
@@ -164,9 +167,21 @@ namespace Essential.Juice
             var runtime = JuiceRuntime.Get();
             if (runtime == null) return;
 
+            bool wasActive = runtime.TimeEffects.IsHitstopActive;
             runtime.TimeEffects.StartHitstop(seconds);
             ApplyTimeScale();
+
+            if (!wasActive) HitstopStarted?.Invoke();
         }
+
+        /// <summary>
+        /// Raised the moment a hitstop begins, inside the <see cref="Hitstop(float)"/>
+        /// call, for optional modules that must react in the same frame, such as the
+        /// audio warp that spares the impact sound played alongside the hit. Like
+        /// <see cref="JuiceRuntime.Created"/>, it is not reset with the other statics;
+        /// subscribers re-register in a later initialization phase.
+        /// </summary>
+        internal static System.Action HitstopStarted;
 
         /// <summary>Ends a running hitstop early, if there is one.</summary>
         public static void EndHitstop()
@@ -432,14 +447,20 @@ namespace Essential.Juice
             _sceneHookInstalled = false;
             _shakeIntensity = 1f;
             _hitstopEnabled = true;
-            _timeScale = 1f;
+        }
+
+        // BeforeSceneLoad: saved accessibility choices apply before the first hit lands.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void RegisterSettings()
+        {
+            GameSettings.Float(SettingKeys.ShakeIntensity, () => ShakeIntensity, value => ShakeIntensity = value, 0f, 1f);
+            GameSettings.Bool(SettingKeys.Hitstop, () => HitstopEnabled, value => HitstopEnabled = value);
         }
 
         internal static void ApplyTimeScale()
         {
             var runtime = JuiceRuntime.Existing;
-            float effects = runtime != null ? runtime.TimeEffects.Multiplier(Settings) : 1f;
-            Time.timeScale = _timeScale * effects;
+            GameTime.EffectScale = runtime != null ? runtime.TimeEffects.Multiplier(Settings) : 1f;
         }
 
         static TransformPunch PunchFor(Transform target)

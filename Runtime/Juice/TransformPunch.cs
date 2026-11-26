@@ -15,9 +15,9 @@ namespace Essential.Juice
         // zero or flipping it negative, which would turn the object inside out.
         const float MinScaleMultiplier = 0.05f;
 
-        public DampedSpring Position;
-        public DampedSpring Rotation;
-        public DampedSpring Scale;
+        public Vector3Spring Position;
+        public Vector3Spring Rotation;
+        public Vector3Spring Scale;
 
         bool _isApplied;
         Vector3 _savedLocalPosition;
@@ -26,14 +26,14 @@ namespace Essential.Juice
 
         public Transform Target { get; private set; }
 
-        public bool IsResting => Position.IsResting && Rotation.IsResting && Scale.IsResting;
+        public bool IsResting => Position.IsSettled(Vector3.zero) && Rotation.IsSettled(Vector3.zero) && Scale.IsSettled(Vector3.zero);
 
         public void Begin(Transform target)
         {
             Target = target;
-            Position.Clear();
-            Rotation.Clear();
-            Scale.Clear();
+            Position.Reset(Vector3.zero);
+            Rotation.Reset(Vector3.zero);
+            Scale.Reset(Vector3.zero);
             _isApplied = false;
         }
 
@@ -42,9 +42,9 @@ namespace Essential.Juice
             float frequency = settings.PunchFrequencyHz;
             float damping = settings.PunchDampingRatio;
 
-            Position.Tick(deltaSeconds, frequency, damping);
-            Rotation.Tick(deltaSeconds, frequency, damping);
-            Scale.Tick(deltaSeconds, frequency, damping);
+            Position.StepUntilSettled(Vector3.zero, deltaSeconds, frequency, damping);
+            Rotation.StepUntilSettled(Vector3.zero, deltaSeconds, frequency, damping);
+            Scale.StepUntilSettled(Vector3.zero, deltaSeconds, frequency, damping);
         }
 
         public void Apply()
@@ -56,13 +56,13 @@ namespace Essential.Juice
             _savedLocalScale = Target.localScale;
             _isApplied = true;
 
-            var scale = Scale.Offset;
+            var scale = Scale.Value;
             var multiplier = new Vector3(Mathf.Max(MinScaleMultiplier, 1f + scale.x),
                                          Mathf.Max(MinScaleMultiplier, 1f + scale.y),
                                          Mathf.Max(MinScaleMultiplier, 1f + scale.z));
 
-            Target.position += Position.Offset;
-            Target.localRotation = _savedLocalRotation * Quaternion.Euler(Rotation.Offset);
+            Target.position += Position.Value;
+            Target.localRotation = _savedLocalRotation * Quaternion.Euler(Rotation.Value);
             Target.localScale = Vector3.Scale(_savedLocalScale, multiplier);
         }
 

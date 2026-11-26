@@ -1,0 +1,17 @@
+{
+    "name": "Essential.Debug.Juice",
+    "rootNamespace": "Essential.Debugging.JuiceTools",
+    "references": [
+        "Essential.Debug",
+        "Essential.Juice"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

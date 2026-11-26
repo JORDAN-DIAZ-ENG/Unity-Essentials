@@ -1,9 +1,9 @@
 {
   "name": "com.jordan-diaz-eng.essentials",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "displayName": "Unity Essentials",
-  "description": "Reusable game systems that survive between projects. Audio and juice (screen shake, hitstop, slow motion, hit flash, squash and stretch), with scene management and more to follow.\n\nEach system lives in its own assembly so projects only pay for what they use.",
-  "unity": "2022.3",
+  "description": "Reusable game systems that survive between projects. Audio, juice (screen shake, hitstop, slow motion, hit flash, squash and stretch), an in-game debug menu, themeable menus, a third-person camera and procedural animation, on a shared core of game time, saved settings and maths. Scene management and more to follow.\n\nEach system lives in its own assembly so projects only pay for what they use.",
+  "unity": "6000.0",
   "author": {
     "name": "Jordan Diaz",
     "url": "https://github.com/JORDAN-DIAZ-ENG"
@@ -13,12 +13,20 @@
     "juice",
     "screen shake",
     "hitstop",
+    "debug",
+    "menu",
+    "ui",
+    "camera",
+    "procedural animation",
+    "ik",
+    "springs",
     "gamejam",
     "utilities",
     "essentials"
   ],
   "license": "MIT",
   "dependencies": {
-    "com.unity.modules.audio": "1.0.0"
+    "com.unity.modules.audio": "1.0.0",
+    "com.unity.ugui": "2.0.0"
   }
 }

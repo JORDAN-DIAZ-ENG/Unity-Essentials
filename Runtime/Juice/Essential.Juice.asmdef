@@ -1,7 +1,9 @@
 {
     "name": "Essential.Juice",
     "rootNamespace": "Essential.Juice",
-    "references": [],
+    "references": [
+        "Essential.Core"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

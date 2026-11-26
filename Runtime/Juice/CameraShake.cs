@@ -29,11 +29,11 @@ namespace Essential.Juice
 
         float _trauma;
         float _noiseTime;
-        DampedSpring _kick;
+        Vector3Spring _kick;
 
         public float Trauma => _trauma;
 
-        public bool IsResting => _trauma <= 0f && _kick.IsResting;
+        public bool IsResting => _trauma <= 0f && _kick.IsSettled(Vector3.zero);
 
         public void AddTrauma(float amount)
         {
@@ -55,13 +55,13 @@ namespace Essential.Juice
         {
             _trauma = 0f;
             _noiseTime = 0f;
-            _kick.Clear();
+            _kick.Reset(Vector3.zero);
         }
 
         public void Tick(float deltaSeconds, JuiceSettings settings)
         {
             TickTrauma(Mathf.Min(deltaSeconds, MaxTickSeconds), settings);
-            _kick.Tick(deltaSeconds, settings.KickFrequencyHz, settings.KickDampingRatio);
+            _kick.StepUntilSettled(Vector3.zero, deltaSeconds, settings.KickFrequencyHz, settings.KickDampingRatio);
         }
 
         /// <summary>
@@ -77,7 +77,7 @@ namespace Essential.Juice
             var cameraTransform = camera.transform;
 
             Vector3 localOffset;
-            Vector3 kick = _kick.Offset * intensity;
+            Vector3 kick = _kick.Value * intensity;
 
             if (camera.orthographic)
             {

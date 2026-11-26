@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Essential.Audio
@@ -19,6 +20,24 @@ namespace Essential.Audio
 
         static AudioRuntime _instance;
         static bool _quitting;
+
+        /// <summary>
+        /// One source the warp can bend: its low-pass filter, the pitch it would
+        /// play at unwarped, when its current sound started, and whether that sound
+        /// is exempt from the warp.
+        /// </summary>
+        sealed class WarpTarget
+        {
+            public AudioSource Source;
+            public AudioLowPassFilter Filter;
+            public float BasePitch = 1f;
+            public bool IsMusic;
+            public int StartFrame;
+            public bool IsExempt;
+        }
+
+        readonly List<WarpTarget> _warpTargets = new List<WarpTarget>();
+        readonly Dictionary<AudioSource, WarpTarget> _warpTargetBySource = new Dictionary<AudioSource, WarpTarget>();
 
         AudioBank _bank;
         AudioSource[] _sfxVoices;
@@ -142,7 +161,10 @@ namespace Essential.Audio
             {
                 foreach (var voice in _sfxVoices)
                 {
-                    if (voice != null) Destroy(voice.gameObject);
+                    if (voice == null) continue;
+
+                    ForgetWarpTarget(voice);
+                    Destroy(voice.gameObject);
                 }
             }
 
@@ -181,7 +203,71 @@ namespace Essential.Audio
             source.playOnAwake = false;
             source.loop = false;
             source.spatialBlend = 0f;
+
+            // A disabled filter costs nothing, so every source carries one ready
+            // for the warp rather than adding and removing them mid-play.
+            var filter = child.AddComponent<AudioLowPassFilter>();
+            filter.enabled = false;
+
+            var target = new WarpTarget { Source = source, Filter = filter };
+            _warpTargets.Add(target);
+            _warpTargetBySource.Add(source, target);
             return source;
+        }
+
+        // ------------------------------------------------------------------
+        // Warp
+        // ------------------------------------------------------------------
+
+        /// <summary>Re-applies the current warp to every source. Called whenever the warp changes.</summary>
+        internal void ApplyWarp()
+        {
+            for (int i = 0; i < _warpTargets.Count; i++) ApplyWarp(_warpTargets[i]);
+        }
+
+        /// <summary>
+        /// Records a source's own pitch as it starts a sound, then bends it by the
+        /// current warp, so the warp always scales from the pitch the bank picked.
+        /// </summary>
+        void BeginWarp(AudioSource source, bool isMusic)
+        {
+            if (!_warpTargetBySource.TryGetValue(source, out var target)) return;
+
+            target.BasePitch = source.pitch;
+            target.IsMusic = isMusic;
+            target.StartFrame = Time.frameCount;
+            target.IsExempt = false;
+            ApplyWarp(target);
+        }
+
+        static void ApplyWarp(WarpTarget target)
+        {
+            if (target.Source == null) return;
+
+            // Exemption sticks for the rest of the sound, so an impact stays crisp
+            // even as the warp that spared it eases out.
+            if (!target.IsMusic && AudioManager.ShouldExemptNewSound && target.StartFrame >= AudioManager.ExemptSoundsFromFrame)
+                target.IsExempt = true;
+
+            if (target.IsExempt)
+            {
+                target.Source.pitch = target.BasePitch;
+                target.Filter.enabled = false;
+                return;
+            }
+
+            float cutoff = AudioManager.WarpCutoffHz;
+            target.Source.pitch = target.BasePitch * AudioManager.WarpPitchScale;
+            target.Filter.enabled = cutoff < AudioManager.NoFilterCutoffHz;
+            target.Filter.cutoffFrequency = cutoff;
+        }
+
+        void ForgetWarpTarget(AudioSource source)
+        {
+            if (!_warpTargetBySource.TryGetValue(source, out var target)) return;
+
+            _warpTargetBySource.Remove(source);
+            _warpTargets.Remove(target);
         }
 
         // ------------------------------------------------------------------
@@ -227,6 +313,7 @@ namespace Essential.Audio
             voice.volume = SfxVolumeFor(entry, volumeScale);
             voice.pitch = entry.PickPitch();
             voice.loop = loop;
+            BeginWarp(voice, isMusic: false);
 
             if (position.HasValue)
             {
@@ -289,6 +376,10 @@ namespace Essential.Audio
             incoming.clip = clip;
             incoming.loop = loop;
             incoming.pitch = entry.PickPitch();
+
+            // Music always warps: it is the bed the whole soundscape sits on, and a
+            // track that ignored a slow-motion moment would break it.
+            BeginWarp(incoming, isMusic: true);
             incoming.volume = fadeIn > 0f ? 0f : BgmTargetVolume;
             incoming.Play();
 
