@@ -6,6 +6,8 @@
 Thumbs.db
 *.swp
 *~
+# Editor backups end in ~, but so does Unity's package docs folder, which must be committed.
+!Documentation~/
 
 # Rider / VS
 .idea/
