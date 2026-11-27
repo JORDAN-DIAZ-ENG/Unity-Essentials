@@ -1,6 +1,6 @@
 {
   "name": "com.jordan-diaz-eng.essentials",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "displayName": "Unity Essentials",
   "description": "Reusable game systems that survive between projects. Audio, juice (screen shake, hitstop, slow motion, hit flash, squash and stretch), an in-game debug menu, themeable menus, a third-person camera and procedural animation, on a shared core of game time, saved settings and maths. Scene management and more to follow.\n\nEach system lives in its own assembly so projects only pay for what they use.",
   "unity": "6000.0",

@@ -4,6 +4,48 @@ All notable changes to this package are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-11-27
+
+`SfxLoop` is now a reusable loop you create once, with 2D, follow-target and
+fixed-position modes. Doppler is now off by default and opt-in per sound.
+
+This patch breaks 0.4.0's `SfxLoop` shape. 0.4.0 had a single consumer, which is
+being updated alongside it.
+
+### Changed (breaking)
+
+- `SfxLoop` is no longer a single-use handle. Create it with `new SfxLoop(sound)`
+  (2D), `new SfxLoop(sound, followTarget)` or `new SfxLoop(sound, position)`, then
+  `Play(fadeIn)`, `Stop(fadeOut)` and `SetPlaying(shouldPlay, fadeSeconds)` as
+  often as you like. `Play` while playing does nothing, and a stopped loop can be
+  played again straight away, even mid fade-out.
+- `Volume` and `Pitch` can be set at any time and are kept between plays. In
+  0.4.0 they were dropped while the loop wasn't playing.
+- A missing or empty sound warns once per loop and leaves it silent.
+  `AudioManager.StartLoop` now always returns a loop, never null.
+- `SfxLoop.Key` is replaced by `SfxLoop.Sound`.
+
+### Added
+
+- Positioning per loop: `FollowTarget` (3D, tracks a transform, stops if it is
+  destroyed), `Position` (3D at a fixed world point) or neither (2D, the default).
+  Setting one clears the other, and both take effect while the loop plays.
+  `IsPositional` reports which kind it is.
+- `SfxLoop.ClipIndex` to pick a variant.
+- `AudioManager.StartLoop(sfx, Vector3 position, volume, fadeIn, clipIndex)`.
+- Per-sound Doppler: a **Doppler Level** tuning field on each bank entry
+  (`AudioEntry.DopplerLevel`, 0 to 5) applies to that sound's one-shots and loops
+  and survives bank regeneration. `SfxLoop.DopplerLevel` overrides it for one loop
+  from code, live; leave it null to use the bank's value.
+
+### Fixed
+
+- Doppler now defaults to off (`dopplerLevel = 0`) on every source the package
+  creates, instead of Unity's 1. Sources are moved by copying positions, so a
+  camera orbiting a followed vehicle used to bend the loop's pitch. Each play sets
+  the level from the sound's settings, so a pooled voice never carries one sound's
+  Doppler into the next.
+
 ## [0.4.0] - 2026-11-26
 
 Looping sounds you can drive every frame, for engines, treads, hydraulics and

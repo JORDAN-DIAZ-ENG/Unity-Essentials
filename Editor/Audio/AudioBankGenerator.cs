@@ -163,7 +163,8 @@ namespace Essential.Audio.Editor
                     _clips = clips,
                     _volume = carried._volume,
                     _pitchRange = carried._pitchRange,
-                    _loop = carried._loop
+                    _loop = carried._loop,
+                    _dopplerLevel = carried._dopplerLevel
                 };
             }
 

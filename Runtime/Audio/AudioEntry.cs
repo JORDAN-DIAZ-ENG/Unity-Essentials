@@ -33,6 +33,11 @@ namespace Essential.Audio
         [Tooltip("Default loop behaviour. Play calls can still override it.")]
         [SerializeField] internal bool _loop;
 
+        [Tooltip("Doppler pitch shift when this sound or its listener moves. 0 is off, 1 is Unity's realistic amount. " +
+                 "Off by default, because a camera orbiting a moving object makes Doppler bend the pitch.")]
+        [Range(0f, 5f)]
+        [SerializeField] internal float _dopplerLevel;
+
         /// <summary>The id this entry is addressed by, e.g. <c>"FootstepsGrass"</c>.</summary>
         public string Key => _key;
 
@@ -41,6 +46,9 @@ namespace Essential.Audio
 
         /// <summary>Default loop behaviour for this sound.</summary>
         public bool Loop => _loop;
+
+        /// <summary>The Doppler level this sound plays with, 0 (off) by default. A loop can override it with <see cref="SfxLoop.DopplerLevel"/>.</summary>
+        public float DopplerLevel => _dopplerLevel;
 
         /// <summary>How many clips this entry can choose between.</summary>
         public int ClipCount => _clips == null ? 0 : _clips.Length;

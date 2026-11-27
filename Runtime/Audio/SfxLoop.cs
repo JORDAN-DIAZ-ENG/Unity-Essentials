@@ -3,109 +3,203 @@ using UnityEngine;
 namespace Essential.Audio
 {
     /// <summary>
-    /// A looping sound effect started by <see cref="AudioManager.StartLoop"/>, such
-    /// as an engine, a tread rumble or a charging beam. Drive it every frame:
+    /// A looping sound effect you create once and play, stop and steer as often as
+    /// you like, for engines, tread rumble, hydraulics or a reverse beeper:
     ///
     /// <code>
-    /// SfxLoop engine = AudioManager.StartLoop(Sfx.ForkliftIdle, transform, fadeIn: 0.2f);
-    /// engine.Pitch = Mathf.Lerp(0.8f, 1.6f, rpm);
-    /// engine.Volume = throttle;
-    /// engine.Stop(fadeOut: 0.3f);
+    /// readonly SfxLoop _engine = new SfxLoop(Sfx.ForkliftIdle);              // 2D
+    /// readonly SfxLoop _hum = new SfxLoop(Sfx.MachineHum, new Vector3(4, 0, 2)); // at a point
+    /// readonly SfxLoop _beeper = new SfxLoop(Sfx.ReverseBeep, transform);     // follows a transform
+    ///
+    /// _engine.Play(fadeIn: 0.2f);
+    /// _engine.Pitch = Mathf.Lerp(0.8f, 1.6f, rpm);
+    /// _beeper.SetPlaying(isReversing, fadeSeconds: 0.05f);
     /// </code>
     ///
-    /// Loops play on their own sources, never on the one-shot voices, so a burst of
-    /// effects can never steal a loop and a pile of loops can never silence effects.
-    ///
-    /// Once <see cref="Stop"/> has been called (or the loop stopped itself because
-    /// its follow target was destroyed) every member is a harmless no-op, so a stale
-    /// reference can never touch the source after it has been handed to another loop.
+    /// A loop holds a pooled source only while it plays, and loop sources are
+    /// separate from the one-shot voices, so neither kind can steal from or starve
+    /// the other. A missing or empty sound warns once and then does nothing, so a
+    /// loop never has to be null-checked.
     /// </summary>
     public sealed class SfxLoop
     {
-        readonly AudioRuntime _runtime;
+        Transform _followTarget;
+        bool _hasFollowTarget;
+        Vector3? _position;
+        float _volume = 1f;
         float _pitch = 1f;
-        float _volume;
+        float? _dopplerLevel;
+        bool _hasWarnedCannotPlay;
+        LoopPlayback _playback;
 
-        internal SfxLoop(AudioRuntime runtime, string key, AudioSource source, Transform followTarget,
-                         float entryPitch, float entryVolume, float volume)
-        {
-            _runtime = runtime;
-            Key = key;
-            Source = source;
-            FollowTarget = followTarget;
-            HasFollowTarget = followTarget != null;
-            EntryPitch = entryPitch;
-            EntryVolume = entryVolume;
-            _volume = Mathf.Max(0f, volume);
-        }
+        /// <summary>A 2D loop, heard the same wherever the listener is.</summary>
+        public SfxLoop(SfxRef sound) => Sound = sound;
 
-        /// <summary>The sound this loop was started with.</summary>
-        public string Key { get; }
+        /// <summary>A 3D loop that follows a transform. Null makes it 2D.</summary>
+        public SfxLoop(SfxRef sound, Transform followTarget) : this(sound) => FollowTarget = followTarget;
 
-        /// <summary>
-        /// True until <see cref="Stop"/> is called or the loop stops itself. A loop
-        /// that is fading out after Stop already reports false.
-        /// </summary>
-        public bool IsPlaying => !IsStopRequested && Source != null;
+        /// <summary>A 3D loop at a fixed point in the world.</summary>
+        public SfxLoop(SfxRef sound, Vector3 position) : this(sound) => Position = position;
+
+        /// <summary>The sound this loop plays.</summary>
+        public SfxRef Sound { get; }
+
+        /// <summary>Which variant of the sound to play. Leave at -1 to pick at random on each play.</summary>
+        public int ClipIndex { get; set; } = -1;
 
         /// <summary>
-        /// The loop's own pitch, 1 by default. It multiplies the pitch the bank entry
-        /// rolled when the loop started, and any warp from
-        /// <see cref="AudioManager.SetWarp"/> is applied on top, so setting this
-        /// every frame never fights a hitstop or slow motion.
+        /// The transform the loop plays at, in 3D, tracked every frame. Setting it
+        /// clears <see cref="Position"/>; setting null (with no position) makes the
+        /// loop 2D. If the transform is destroyed the loop stops, and further plays
+        /// do nothing until a new target (or null) is assigned. Takes effect live.
         /// </summary>
-        public float Pitch
+        public Transform FollowTarget
         {
-            get => _pitch;
+            get => _followTarget;
             set
             {
-                if (!IsPlaying) return;
-
-                _pitch = value;
-                _runtime.RefreshLoopPitch(this);
+                _followTarget = value;
+                _hasFollowTarget = value != null;
+                if (_hasFollowTarget) _position = null;
+                RefreshPlacement();
             }
         }
 
         /// <summary>
-        /// The loop's own volume. The source plays at
-        /// <c>Volume * MasterVolume * SfxVolume * entry volume</c>, and changes to the
-        /// global volumes reach a playing loop straight away.
+        /// A fixed world point the loop plays at, in 3D. Setting it clears
+        /// <see cref="FollowTarget"/>; setting null (with no target) makes the loop
+        /// 2D. Takes effect live.
+        /// </summary>
+        public Vector3? Position
+        {
+            get => _position;
+            set
+            {
+                _position = value;
+                if (value.HasValue)
+                {
+                    _followTarget = null;
+                    _hasFollowTarget = false;
+                }
+
+                RefreshPlacement();
+            }
+        }
+
+        /// <summary>True when the loop plays in 3D, at a follow target or a fixed position.</summary>
+        public bool IsPositional => _hasFollowTarget || _position.HasValue;
+
+        /// <summary>
+        /// The loop's own volume, 1 by default. It is kept between plays and mixed
+        /// live as <c>Volume * MasterVolume * SfxVolume * entry volume</c>.
         /// </summary>
         public float Volume
         {
             get => _volume;
             set
             {
-                if (!IsPlaying) return;
-
                 _volume = Mathf.Max(0f, value);
-                _runtime.RefreshLoopVolume(this);
+                if (IsPlaying) _playback.Runtime.RefreshLoopVolume(_playback);
             }
         }
 
         /// <summary>
-        /// Stops the loop, fading it out first over unscaled seconds. The loop
-        /// reports not playing at once; its source goes back to the pool when the
-        /// fade lands. Safe to call more than once.
+        /// The loop's own pitch, 1 by default. It multiplies the pitch the bank entry
+        /// rolls on each play, is kept between plays, and any warp from
+        /// <see cref="AudioManager.SetWarp"/> applies on top.
+        /// </summary>
+        public float Pitch
+        {
+            get => _pitch;
+            set
+            {
+                _pitch = value;
+                if (IsPlaying) _playback.Runtime.RefreshLoopPitch(_playback);
+            }
+        }
+
+        /// <summary>
+        /// Doppler pitch shift for this loop: 0 is off, 1 is Unity's realistic
+        /// amount. Leave null to use the sound's own setting on the bank, which is
+        /// off unless tuned. It is kept between plays and applied live.
+        /// </summary>
+        public float? DopplerLevel
+        {
+            get => _dopplerLevel;
+            set
+            {
+                _dopplerLevel = value.HasValue ? Mathf.Max(0f, value.Value) : (float?)null;
+                if (IsPlaying) _playback.Runtime.RefreshLoopDoppler(_playback);
+            }
+        }
+
+        /// <summary>True from <see cref="Play"/> until <see cref="Stop"/>, even while fading in. False during a fade-out.</summary>
+        public bool IsPlaying => _playback != null && _playback.Source != null;
+
+        /// <summary>Starts the loop, fading up over unscaled seconds. Does nothing if it is already playing.</summary>
+        public void Play(float fadeIn = 0f)
+        {
+            if (IsPlaying) return;
+            if (HasLostFollowTarget) return;
+
+            _playback = null;
+
+            var entry = AudioManager.FindSfx(Sound, warn: !_hasWarnedCannotPlay);
+            if (entry == null)
+            {
+                _hasWarnedCannotPlay = true;
+                return;
+            }
+
+            var runtime = AudioRuntime.Get();
+            if (runtime == null) return;
+
+            _playback = runtime.StartLoop(this, entry, fadeIn);
+            if (_playback == null) WarnOnceNoClip();
+        }
+
+        /// <summary>
+        /// Stops the loop, fading down over unscaled seconds. The loop can be played
+        /// again straight away, even mid fade. Does nothing if it is not playing.
         /// </summary>
         public void Stop(float fadeOut = 0f)
         {
-            if (!IsPlaying) return;
+            var playback = _playback;
+            _playback = null;
+            if (playback == null || playback.Source == null) return;
 
-            _runtime.StopLoop(this, fadeOut);
+            playback.Runtime.StopLoop(playback, fadeOut);
         }
 
-        internal AudioSource Source { get; set; }
-        internal Transform FollowTarget { get; }
-        internal bool HasFollowTarget { get; }
-        internal float EntryPitch { get; }
-        internal float EntryVolume { get; }
-        internal bool IsStopRequested { get; set; }
+        /// <summary>Plays or stops the loop to match a condition. Safe to call every frame.</summary>
+        public void SetPlaying(bool shouldPlay, float fadeSeconds = 0f)
+        {
+            if (shouldPlay) Play(fadeSeconds);
+            else Stop(fadeSeconds);
+        }
 
-        /// <summary>0 to 1, multiplied into the volume while fading in or out.</summary>
-        internal float Fade { get; set; } = 1f;
+        internal bool HasLostFollowTarget => _hasFollowTarget && _followTarget == null;
 
-        internal float FadeTarget { get; set; } = 1f;
-        internal float FadePerSecond { get; set; }
+        /// <summary>The source the current play borrowed, or null when not playing. For tests and debugging.</summary>
+        internal AudioSource CurrentSource => _playback != null ? _playback.Source : null;
+
+        /// <summary>Called by the runtime when a playback ends without Stop, such as when its target is destroyed.</summary>
+        internal void ForgetPlayback(LoopPlayback playback)
+        {
+            if (_playback == playback) _playback = null;
+        }
+
+        void RefreshPlacement()
+        {
+            if (IsPlaying) _playback.Runtime.PlaceLoop(_playback);
+        }
+
+        void WarnOnceNoClip()
+        {
+            if (_hasWarnedCannotPlay) return;
+
+            _hasWarnedCannotPlay = true;
+            Debug.LogWarning($"[Essential.Audio] Sound effect '{Sound.Key}' has no clip at index {ClipIndex}.");
+        }
     }
 }

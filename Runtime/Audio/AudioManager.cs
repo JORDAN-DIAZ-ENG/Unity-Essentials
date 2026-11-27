@@ -132,45 +132,51 @@ namespace Essential.Audio
         }
 
         /// <summary>
-        /// Starts a looping sound effect, for things like an engine, a tread rumble
-        /// or a charging beam, and hands back a handle to drive it with.
+        /// Shorthand for creating an <see cref="SfxLoop"/> and playing it, for a loop
+        /// you start once and stop later. Keep the loop in a field and use its
+        /// Play and Stop when the sound comes and goes.
         ///
         /// <code>
-        /// SfxLoop engine = AudioManager.StartLoop(Sfx.ForkliftIdle, transform, fadeIn: 0.2f);
-        /// engine.Pitch = 1.2f;
-        /// engine.Stop(fadeOut: 0.3f);
+        /// SfxLoop charge = AudioManager.StartLoop(Sfx.BeamCharge, fadeIn: 0.2f);
+        /// charge.Pitch = 1.2f;
+        /// charge.Stop(fadeOut: 0.3f);
         /// </code>
-        ///
-        /// Loops play on sources of their own, separate from the one-shot voices, so
-        /// neither can steal from or starve the other. They always follow the warp,
-        /// like music, and live volume changes reach them straight away.
         /// </summary>
         /// <param name="sfx">A generated constant such as <c>Sfx.Heal</c>, or a serialized <see cref="SfxRef"/>.</param>
         /// <param name="followTarget">
         /// The loop plays in 3D at this transform's position, updated every frame, and
-        /// stops itself if the transform is destroyed. Pass null for a 2D loop.
+        /// stops itself if the transform is destroyed. Leave null for a 2D loop.
         /// </param>
         /// <param name="volume">The loop's starting <see cref="SfxLoop.Volume"/>.</param>
         /// <param name="fadeIn">Unscaled seconds to fade up from silence.</param>
         /// <param name="clipIndex">Which variant to play. Leave at -1 to pick at random.</param>
-        /// <returns>The loop, or null if it could not play.</returns>
+        /// <returns>The loop, never null. A missing sound warns and leaves it silent.</returns>
         public static SfxLoop StartLoop(SfxRef sfx, Transform followTarget = null, float volume = 1f,
                                         float fadeIn = 0f, int clipIndex = -1)
         {
-            var entry = ResolveSfx(sfx);
-            if (entry == null) return null;
+            return StartConfiguredLoop(new SfxLoop(sfx, followTarget), volume, fadeIn, clipIndex);
+        }
 
-            var runtime = AudioRuntime.Get();
-            if (runtime == null) return null;
+        /// <summary>Shorthand for creating an <see cref="SfxLoop"/> at a fixed world point and playing it.</summary>
+        public static SfxLoop StartLoop(SfxRef sfx, Vector3 position, float volume = 1f,
+                                        float fadeIn = 0f, int clipIndex = -1)
+        {
+            return StartConfiguredLoop(new SfxLoop(sfx, position), volume, fadeIn, clipIndex);
+        }
 
-            return runtime.StartLoop(entry, followTarget, volume, fadeIn, clipIndex);
+        static SfxLoop StartConfiguredLoop(SfxLoop loop, float volume, float fadeIn, int clipIndex)
+        {
+            loop.Volume = volume;
+            loop.ClipIndex = clipIndex;
+            loop.Play(fadeIn);
+            return loop;
         }
 
         /// <summary>
         /// Starts a looping sound effect on a one-shot voice. The caller owns the
         /// returned source and is responsible for calling <see cref="StopSfx"/> on it.
         /// </summary>
-        [System.Obsolete("Use AudioManager.StartLoop instead. This loop shares the one-shot voices, " +
+        [System.Obsolete("Use SfxLoop or AudioManager.StartLoop instead. This loop shares the one-shot voices, " +
                   "so a burst of effects can steal it, and it ignores the warp and volume changes.")]
         public static AudioSource PlaySfxLooping(SfxRef sfx, float volume = 1f, int clipIndex = -1)
         {
@@ -311,26 +317,42 @@ namespace Essential.Audio
         /// Fetches a bank entry, for code that wants clip length or clip count
         /// rather than to play something. Returns null and warns for unknown keys.
         /// </summary>
-        public static AudioEntry ResolveSfx(SfxRef sfx)
+        public static AudioEntry ResolveSfx(SfxRef sfx) => FindSfx(sfx, warn: true);
+
+        /// <summary>
+        /// <see cref="ResolveSfx"/> with the warning optional, so a loop that is
+        /// asked to play every frame can warn about a missing sound only once.
+        /// </summary>
+        internal static AudioEntry FindSfx(SfxRef sfx, bool warn)
         {
             var bank = Bank;
             if (bank == null)
             {
-                WarnNoBank();
+                if (warn) WarnNoBank();
+                return null;
+            }
+
+            if (sfx.IsEmpty)
+            {
+                if (warn) Debug.LogWarning("[Essential.Audio] A sound effect was played with no sound assigned.");
                 return null;
             }
 
             var entry = bank.GetSfx(sfx.Key);
             if (entry == null)
             {
-                Debug.LogWarning($"[Essential.Audio] No sound effect named '{sfx.Key}' in the bank. " +
-                                 "Rebuild the bank if you just added the folder.");
+                if (warn)
+                {
+                    Debug.LogWarning($"[Essential.Audio] No sound effect named '{sfx.Key}' in the bank. " +
+                                     "Rebuild the bank if you just added the folder.");
+                }
+
                 return null;
             }
 
             if (!entry.HasClips)
             {
-                Debug.LogWarning($"[Essential.Audio] Sound effect '{sfx.Key}' has no clips.");
+                if (warn) Debug.LogWarning($"[Essential.Audio] Sound effect '{sfx.Key}' has no clips.");
                 return null;
             }
 

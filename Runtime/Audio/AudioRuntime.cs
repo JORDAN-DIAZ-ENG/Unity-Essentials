@@ -46,7 +46,7 @@ namespace Essential.Audio
         // Loops never share the one-shot voices. Their sources come from their own
         // free list, which grows on demand, so neither kind can starve the other.
         const int LoopCountWorthWarning = 16;
-        readonly List<SfxLoop> _liveLoops = new List<SfxLoop>();
+        readonly List<LoopPlayback> _liveLoops = new List<LoopPlayback>();
         readonly Stack<AudioSource> _freeLoopSources = new Stack<AudioSource>();
         int _loopSourcesCreated;
         bool _warnedAboutLoopCount;
@@ -212,6 +212,12 @@ namespace Essential.Audio
             source.loop = false;
             source.spatialBlend = 0f;
 
+            // Sources are moved by copying positions, not by physics, so Unity's
+            // velocity estimate sees a camera orbiting a vehicle as the sound racing
+            // past and bends its pitch. Doppler is therefore off unless a sound's
+            // bank entry (or a loop) asks for it, and every play sets it afresh.
+            source.dopplerLevel = 0f;
+
             // A disabled filter costs nothing, so every source carries one ready
             // for the warp rather than adding and removing them mid-play.
             var filter = child.AddComponent<AudioLowPassFilter>();
@@ -321,6 +327,7 @@ namespace Essential.Audio
             voice.volume = SfxVolumeFor(entry.Volume, volumeScale);
             voice.pitch = entry.PickPitch();
             voice.loop = loop;
+            voice.dopplerLevel = entry.DopplerLevel;
             BeginWarp(voice, alwaysWarps: false);
 
             if (position.HasValue)
@@ -358,68 +365,98 @@ namespace Essential.Audio
         internal int LiveLoopCount => _liveLoops.Count;
         internal int FreeLoopSourceCount => _freeLoopSources.Count;
 
-        internal SfxLoop StartLoop(AudioEntry entry, Transform followTarget, float volumeScale, float fadeIn, int clipIndex)
+        internal LoopPlayback StartLoop(SfxLoop owner, AudioEntry entry, float fadeIn)
         {
-            var clip = entry.GetClip(clipIndex);
+            var clip = entry.GetClip(owner.ClipIndex);
             if (clip == null) return null;
 
             var source = TakeLoopSource();
-            var loop = new SfxLoop(this, entry.Key, source, followTarget, entry.PickPitch(), entry.Volume, volumeScale);
-            _liveLoops.Add(loop);
+            var playback = new LoopPlayback(this, owner, source, entry);
+            _liveLoops.Add(playback);
             WarnOnceIfLoopsLeak();
 
             source.clip = clip;
             source.loop = true;
-            source.spatialBlend = loop.HasFollowTarget ? 1f : 0f;
+            RefreshLoopDoppler(playback);
             source.outputAudioMixerGroup = _bank != null ? _bank.SfxMixerGroup : null;
-            MoveToFollowTarget(loop);
+            PlaceLoop(playback);
 
             // Loops always warp, like music. A loop is a bed that runs across the
             // hitstop, so a "cut through" exemption would leave it stuck crisp for
             // as long as it plays.
-            source.pitch = loop.EntryPitch;
+            source.pitch = playback.EntryPitch;
             BeginWarp(source, alwaysWarps: true);
-            RefreshLoopPitch(loop);
+            RefreshLoopPitch(playback);
 
             if (fadeIn > 0f)
             {
-                loop.Fade = 0f;
-                loop.FadePerSecond = 1f / fadeIn;
+                playback.Fade = 0f;
+                playback.FadePerSecond = 1f / fadeIn;
             }
 
-            RefreshLoopVolume(loop);
+            RefreshLoopVolume(playback);
             source.Play();
-            return loop;
+            return playback;
         }
 
-        internal void StopLoop(SfxLoop loop, float fadeOut)
+        internal void StopLoop(LoopPlayback playback, float fadeOut)
         {
-            loop.IsStopRequested = true;
+            playback.IsStopping = true;
 
             if (fadeOut <= 0f)
             {
-                ReleaseLoop(loop);
+                ReleaseLoop(playback);
                 return;
             }
 
-            loop.FadeTarget = 0f;
-            loop.FadePerSecond = 1f / fadeOut;
+            playback.FadeTarget = 0f;
+            playback.FadePerSecond = 1f / fadeOut;
         }
 
-        internal void RefreshLoopPitch(SfxLoop loop)
+        internal void PlaceLoop(LoopPlayback playback)
         {
-            if (loop.Source == null) return;
-            if (!_warpTargetBySource.TryGetValue(loop.Source, out var target)) return;
+            var source = playback.Source;
+            if (source == null) return;
 
-            target.BasePitch = loop.EntryPitch * loop.Pitch;
+            var owner = playback.Owner;
+            if (owner.FollowTarget != null)
+            {
+                source.transform.position = owner.FollowTarget.position;
+                source.spatialBlend = 1f;
+            }
+            else if (owner.Position.HasValue)
+            {
+                source.transform.position = owner.Position.Value;
+                source.spatialBlend = 1f;
+            }
+            else
+            {
+                source.transform.localPosition = Vector3.zero;
+                source.spatialBlend = 0f;
+            }
+        }
+
+        internal void RefreshLoopPitch(LoopPlayback playback)
+        {
+            if (playback.Source == null) return;
+            if (!_warpTargetBySource.TryGetValue(playback.Source, out var target)) return;
+
+            target.BasePitch = playback.EntryPitch * playback.Owner.Pitch;
             ApplyWarp(target);
         }
 
-        internal void RefreshLoopVolume(SfxLoop loop)
+        internal void RefreshLoopDoppler(LoopPlayback playback)
         {
-            if (loop.Source == null) return;
+            if (playback.Source == null) return;
 
-            loop.Source.volume = SfxVolumeFor(loop.EntryVolume, loop.Volume * loop.Fade);
+            playback.Source.dopplerLevel = playback.Owner.DopplerLevel ?? playback.EntryDopplerLevel;
+        }
+
+        internal void RefreshLoopVolume(LoopPlayback playback)
+        {
+            if (playback.Source == null) return;
+
+            playback.Source.volume = SfxVolumeFor(playback.EntryVolume, playback.Owner.Volume * playback.Fade);
         }
 
         /// <summary>Re-applies the mixed volume to every loop after a global volume change.</summary>
@@ -434,28 +471,22 @@ namespace Essential.Audio
             for (int i = _liveLoops.Count - 1; i >= 0; i--) TickLoop(_liveLoops[i]);
         }
 
-        void TickLoop(SfxLoop loop)
+        void TickLoop(LoopPlayback playback)
         {
-            bool lostFollowTarget = loop.HasFollowTarget && loop.FollowTarget == null;
-            if (loop.Source == null || lostFollowTarget)
+            var owner = playback.Owner;
+            if (playback.Source == null || owner.HasLostFollowTarget)
             {
-                loop.IsStopRequested = true;
-                ReleaseLoop(loop);
+                ReleaseLoop(playback);
                 return;
             }
 
-            MoveToFollowTarget(loop);
-            if (Mathf.Approximately(loop.Fade, loop.FadeTarget)) return;
+            if (owner.FollowTarget != null) playback.Source.transform.position = owner.FollowTarget.position;
+            if (Mathf.Approximately(playback.Fade, playback.FadeTarget)) return;
 
-            loop.Fade = Mathf.MoveTowards(loop.Fade, loop.FadeTarget, loop.FadePerSecond * Time.unscaledDeltaTime);
-            RefreshLoopVolume(loop);
+            playback.Fade = Mathf.MoveTowards(playback.Fade, playback.FadeTarget, playback.FadePerSecond * Time.unscaledDeltaTime);
+            RefreshLoopVolume(playback);
 
-            if (loop.IsStopRequested && loop.Fade <= 0f) ReleaseLoop(loop);
-        }
-
-        static void MoveToFollowTarget(SfxLoop loop)
-        {
-            if (loop.HasFollowTarget) loop.Source.transform.position = loop.FollowTarget.position;
+            if (playback.IsStopping && playback.Fade <= 0f) ReleaseLoop(playback);
         }
 
         AudioSource TakeLoopSource()
@@ -469,12 +500,13 @@ namespace Essential.Audio
             return CreateSource("SFX Loop " + _loopSourcesCreated++);
         }
 
-        void ReleaseLoop(SfxLoop loop)
+        void ReleaseLoop(LoopPlayback playback)
         {
-            _liveLoops.Remove(loop);
+            _liveLoops.Remove(playback);
+            playback.Owner.ForgetPlayback(playback);
 
-            var source = loop.Source;
-            loop.Source = null;
+            var source = playback.Source;
+            playback.Source = null;
             if (source == null) return;
 
             source.Stop();
@@ -491,7 +523,7 @@ namespace Essential.Audio
             _warnedAboutLoopCount = true;
             Debug.LogWarning($"[Essential.Audio] {_liveLoops.Count} looping sounds are playing at once. " +
                              "A loop that is never stopped keeps its source forever, so check that every " +
-                             "StartLoop has a matching Stop.");
+                             "SfxLoop that is played is also stopped.");
         }
 
         // ------------------------------------------------------------------

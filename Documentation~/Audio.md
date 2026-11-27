@@ -48,28 +48,51 @@ AudioManager.PlaySfxAt(Sfx.FootstepsGrass, transform.position);
 
 ## Looping sounds
 
-Engines, tread rumble, a charging beam: anything that plays continuously and is
-driven every frame. `StartLoop` hands back an `SfxLoop` to steer it:
+Engines, tread rumble, hydraulics, a reverse beeper: anything that plays
+continuously and is steered every frame. Create an `SfxLoop` once, keep it in a
+field, and play and stop it as often as you like:
 
 ```csharp
-SfxLoop engine = AudioManager.StartLoop(Sfx.ForkliftIdle, transform, fadeIn: 0.2f);
+readonly SfxLoop _engine = new SfxLoop(Sfx.ForkliftIdle);                  // 2D
+readonly SfxLoop _beeper = new SfxLoop(Sfx.ReverseBeep, transform);        // follows a transform
+readonly SfxLoop _hum = new SfxLoop(Sfx.MachineHum, new Vector3(4, 0, 2)); // fixed point
 
-engine.Pitch = Mathf.Lerp(0.8f, 1.6f, rpm);  // multiplies the bank pitch; warp applies on top
-engine.Volume = throttle;                    // times Master, Sfx and the entry trim
+void OnEnable() => _engine.Play(fadeIn: 0.2f);
+void OnDisable() { _engine.Stop(); _beeper.Stop(); }
 
-engine.Stop(fadeOut: 0.3f);
+void Update()
+{
+    _engine.Pitch = Mathf.Lerp(0.8f, 1.6f, rpm);  // multiplies the bank pitch; warp applies on top
+    _engine.Volume = throttle;                    // times Master, Sfx and the entry trim
+    _beeper.SetPlaying(isReversing, fadeSeconds: 0.05f);
+}
 ```
 
-- Loops play on sources of their own, never on the one-shot voices, so a burst of
-  effects can never steal a loop and many loops can never silence effects. There
-  is no cap; a warning is logged once if more than 16 are live, which usually
-  means a `StartLoop` without a `Stop`.
-- Pass a transform to play in 3D at its position (updated every frame); pass null
-  for 2D. If the transform is destroyed, the loop stops itself.
+`AudioManager.StartLoop(sound, followTarget or position, volume, fadeIn)` is the
+shorthand: it creates the loop, plays it and hands it back.
+
+- `Play` does nothing if the loop is already playing, and `SetPlaying` is safe to
+  call every frame. `Volume` and `Pitch` can be set at any time and are kept
+  between plays.
+- A missing or empty sound warns once and leaves the loop silent. A loop is never
+  null, so there's nothing to null-check.
+- Positioning is chosen per loop: none for 2D (the default), `FollowTarget` to
+  track a transform in 3D, or `Position` for a fixed world point. Setting one
+  clears the other, and either can change while the loop plays. If the follow
+  target is destroyed the loop stops; assign a new target (or null) to play it
+  again.
+- A loop holds a pooled source only while it plays. Loop sources are separate from
+  the one-shot voices, so a burst of effects can never steal a loop and many loops
+  can never silence effects. There is no cap; a warning is logged once if more
+  than 16 are live, which usually means a loop that is never stopped.
 - Loops always follow the warp, like music, and changes to the volume sliders reach
-  them straight away. Fades use unscaled time, so they run during a pause.
-- After `Stop`, every member of the handle does nothing, so holding on to an old
-  handle is harmless.
+  them straight away. Fades use unscaled time, so they run during a pause. Loops
+  keep playing while the game is paused; stop them yourself if they shouldn't.
+- Doppler is off by default on every source the package creates, because a camera
+  orbiting a moving object would otherwise bend the pitch. To turn it on for one
+  sound, raise **Doppler Level** on its bank entry (it applies to that sound's
+  one-shots and loops). To turn it on for one loop from code, set
+  `loop.DopplerLevel = 1f`, or set it back to `null` to use the bank's value.
 
 `PlaySfxLooping` is obsolete: its loop shares the one-shot voices and ignores the
 warp and live volume changes.
@@ -119,8 +142,9 @@ button's `onClick`.
 
 ## Per-sound tuning
 
-Each entry on the bank carries its own volume trim, pitch range and loop default,
-so a sound that is always too loud gets fixed once instead of at every call site.
+Each entry on the bank carries its own volume trim, pitch range, loop default and
+Doppler level (off by default), so a sound that is always too loud gets fixed
+once instead of at every call site.
 **Rebuilding preserves this tuning** — it is matched by name, not by position.
 
 ## Warping the soundscape
