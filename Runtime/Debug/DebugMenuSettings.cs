@@ -29,6 +29,9 @@ namespace Essential.Debugging
         [Tooltip("Free and show the cursor while the menu is open, then put it back. Needed in games that lock the mouse.")]
         [SerializeField] bool _freeCursorWhileOpen = true;
 
+        [Tooltip("Switch the game's mouse off while the menu is open, so clicking and dragging in the menu doesn't also aim, look or shoot. Works on Input System mice; the legacy Input Manager can't be blocked, so check DebugMenu.IsOpen there.")]
+        [SerializeField] bool _blockGameMouseWhileOpen = true;
+
         [Header("Look")]
         [Tooltip("Size multiplier for the whole menu. 0 scales automatically with screen height, so it reads the same at 1080p and 4K.")]
         [Range(0f, 4f)]
@@ -44,6 +47,7 @@ namespace Essential.Debugging
         public bool GamepadToggle => _gamepadToggle;
         public bool OpenOnStart => _openOnStart;
         public bool FreeCursorWhileOpen => _freeCursorWhileOpen;
+        public bool BlockGameMouseWhileOpen => _blockGameMouseWhileOpen;
         public float UiScale => _uiScale;
         public Color AccentColor => _accentColor;
         public bool PinFrameStatsOnFirstRun => _pinFrameStatsOnFirstRun;

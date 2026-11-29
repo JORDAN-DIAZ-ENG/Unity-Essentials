@@ -32,8 +32,15 @@ IMGUI's drawing passes. A button can therefore add or remove debug items without
 upsetting the layout. If a getter throws, its item shows an error and logs once,
 instead of spamming the console every frame.
 
-To ignore game clicks that land on the menu or a pinned panel, check
-`DebugMenu.IsPointerOverMenu`.
+While the bar is open, the game's mouse is switched off, so clicking and
+dragging in the menu doesn't also look around or fire. This covers Input System
+mice, both direct reads like `Mouse.current` and input actions. The keyboard and
+gamepads keep working. Turn it off with **Block Game Mouse While Open** in the
+settings asset. The legacy Input Manager can't be blocked, so there, skip mouse
+input while `DebugMenu.IsOpen` is true.
+
+Pinned panels stay clickable with the bar closed, and the mouse isn't blocked
+then. To ignore game clicks that land on one, check `DebugMenu.IsPointerOverMenu`.
 
 ## Pinning
 

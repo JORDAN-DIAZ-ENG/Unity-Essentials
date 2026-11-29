@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 #if ESSENTIAL_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -41,6 +42,54 @@ namespace Essential.Debugging
 #else
             return null;
 #endif
+        }
+
+#if ESSENTIAL_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+        static readonly List<InputDevice> _blockedMice = new List<InputDevice>();
+#endif
+
+        /// <summary>
+        /// Switches every enabled Input System mouse off, so game code and input
+        /// actions stop seeing its clicks and movement. IMGUI reads the OS's own
+        /// events, so the menu keeps working. Does nothing on the legacy Input
+        /// Manager, which has no way to hide input from the game.
+        /// </summary>
+        public static void BlockGameMouse()
+        {
+#if ESSENTIAL_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+            foreach (var device in InputSystem.devices)
+            {
+                if (device is not Mouse || !device.enabled) continue;
+
+                InputSystem.DisableDevice(device);
+                _blockedMice.Add(device);
+            }
+#endif
+        }
+
+        /// <summary>Switches back on only the mice <see cref="BlockGameMouse"/> switched off.</summary>
+        public static void UnblockGameMouse()
+        {
+#if ESSENTIAL_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+            foreach (var device in _blockedMice)
+            {
+                if (device.added) InputSystem.EnableDevice(device);
+            }
+
+            _blockedMice.Clear();
+#endif
+        }
+
+        public static bool IsGameMouseBlocked
+        {
+            get
+            {
+#if ESSENTIAL_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+                return _blockedMice.Count > 0;
+#else
+                return false;
+#endif
+            }
         }
 
 #if ESSENTIAL_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM

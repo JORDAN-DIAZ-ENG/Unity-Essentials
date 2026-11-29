@@ -34,7 +34,7 @@ https://github.com/JORDAN-DIAZ-ENG/Unity-Essentials.git
 To pin a version, append a tag:
 
 ```
-https://github.com/JORDAN-DIAZ-ENG/Unity-Essentials.git#v0.4.1
+https://github.com/JORDAN-DIAZ-ENG/Unity-Essentials.git#v0.4.2
 ```
 
 Or add it straight to `Packages/manifest.json`:

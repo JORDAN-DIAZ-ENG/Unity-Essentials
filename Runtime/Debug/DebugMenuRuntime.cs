@@ -86,6 +86,9 @@ namespace Essential.Debugging
         CursorLockMode _cursorLockBeforeOpen;
         bool _cursorVisibleBeforeOpen;
 
+        // Pointer in screen pixels, top-left origin, as IMGUI last saw it.
+        Vector2? _guiPointer;
+
         internal static DebugMenuRuntime Existing => _instance;
 
         internal DebugStats Stats => _stats;
@@ -100,6 +103,7 @@ namespace Essential.Debugging
                 _isOpen = value;
                 if (!value) _openMenuIndex = -1;
                 ApplyCursor(value);
+                ApplyMouseBlock(value);
             }
         }
 
@@ -109,7 +113,8 @@ namespace Essential.Debugging
             {
                 if (!_isOpen && DebugPins.Pinned.Count == 0) return false;
 
-                var pointer = DebugMenuInput.PointerPosition();
+                // A switched-off mouse holds its last position, so IMGUI's is used instead.
+                var pointer = DebugMenuInput.IsGameMouseBlocked ? _guiPointer : DebugMenuInput.PointerPosition();
                 if (!pointer.HasValue) return false;
 
                 var position = pointer.Value / _scale;
@@ -155,6 +160,10 @@ namespace Essential.Debugging
         void OnDestroy()
         {
             DebugPins.SaveIfDirty();
+
+            // Disabled devices outlive play mode in the editor, so the mouse is
+            // always handed back, even when play stops with the menu open.
+            DebugMenuInput.UnblockGameMouse();
             if (_skin != null) _skin.Destroy();
             if (_instance == this) _instance = null;
         }
@@ -245,12 +254,21 @@ namespace Essential.Debugging
             }
         }
 
+        static void ApplyMouseBlock(bool isOpening)
+        {
+            if (!isOpening) DebugMenuInput.UnblockGameMouse();
+            else if (DebugMenu.Settings.BlockGameMouseWhileOpen) DebugMenuInput.BlockGameMouse();
+        }
+
         // ------------------------------------------------------------------
         // Drawing
         // ------------------------------------------------------------------
 
         void OnGUI()
         {
+            // Read before the scale matrix is set, so it is in raw screen pixels.
+            if (Event.current.isMouse || Event.current.type == EventType.Repaint) _guiPointer = Event.current.mousePosition;
+
             if (!_isOpen && DebugPins.Pinned.Count == 0) return;
 
             if (_skin == null) _skin = DebugSkin.Create(DebugMenu.Settings.AccentColor);

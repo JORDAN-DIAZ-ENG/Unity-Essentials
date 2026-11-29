@@ -4,6 +4,17 @@ All notable changes to this package are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.2] - 2026-11-29
+
+### Changed
+
+- The debug menu now switches the game's mouse off while its bar is open, so
+  clicking and dragging in the menu no longer also looks around or fires. This
+  covers Input System mice. It's on by default, and you can turn it off with
+  `DebugMenuSettings` → **Block Game Mouse While Open**. The legacy Input Manager
+  can't be blocked, so games on it should skip mouse input while `DebugMenu.IsOpen`
+  is true.
+
 ## [0.4.1] - 2026-11-27
 
 `SfxLoop` is now a reusable loop you create once, with 2D, follow-target and
