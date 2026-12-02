@@ -4,3 +4,4 @@ using System.Runtime.CompilerServices;
 // game's own. That ordering is package plumbing, not public API.
 [assembly: InternalsVisibleTo("Essential.Debug.Juice")]
 [assembly: InternalsVisibleTo("Essential.Debug.Audio")]
+[assembly: InternalsVisibleTo("Essential.Debug.Transition")]

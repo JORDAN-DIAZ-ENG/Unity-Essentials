@@ -4,6 +4,33 @@ All notable changes to this package are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-02
+
+### Added
+
+- **Essential.Transition**, a new module for scene changes behind a cover.
+  `Transition.To(scene)`, `Transition.Reload()` and `Transition.Next()` cover the
+  screen, load the scene in the background and uncover it. `Fade.Out()` and
+  `Fade.In()` do the same without changing scene, for cutscenes and respawns.
+  Every call returns an `Awaitable` and takes an optional callback. See
+  [Transition](Documentation~/Transition.md).
+- Built-in cover shapes: fade, circle (iris), horizontal, vertical, diagonal and
+  dissolve, plus any greyscale mask texture. Set them per call, or with reusable
+  `TransitionStyle` assets that can cover and reveal with different looks.
+- `SceneRef`, a scene field with a picker that survives renames and moves and can
+  add its scene to the build list.
+- `TransitionTrigger`, a no-code component that fires on Start, on a button click,
+  on a trigger collider, or from a UnityEvent.
+- Optional `TransitionSettings`: a default style, the minimum hold, and revealing
+  the first scene on boot. **Tools > Essential > Transition > Set Up Transition**
+  creates the settings and six starter styles.
+- Bridges: music fades out with the screen (Audio), menus close once the screen is
+  covered (Menu), and the debug bar's Scenes menu loads through transitions and
+  gains a Transition menu (Debug). Each can be switched off.
+- `GameTime.Reset()` withdraws every pause and puts the time scale back to 1.
+  Transitions call it on every scene change.
+- `EaseType.InOutQuad` and `EaseType.InOutCubic`.
+
 ## [0.4.2] - 2026-11-29
 
 ### Changed

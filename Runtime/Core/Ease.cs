@@ -11,6 +11,8 @@ namespace Essential
         OutCubic,
         OutBack,
         OutExpo,
+        InOutQuad,
+        InOutCubic,
     }
 
     /// <summary>
@@ -30,8 +32,28 @@ namespace Essential
                 case EaseType.OutCubic: return OutCubic(t);
                 case EaseType.OutBack: return OutBack(t);
                 case EaseType.OutExpo: return OutExpo(t);
+                case EaseType.InOutQuad: return InOutQuad(t);
+                case EaseType.InOutCubic: return InOutCubic(t);
                 default: return Mathf.Clamp01(t);
             }
+        }
+
+        public static float InOutQuad(float t)
+        {
+            t = Mathf.Clamp01(t);
+            if (t < 0.5f) return 2f * t * t;
+
+            float inverse = 1f - t;
+            return 1f - 2f * inverse * inverse;
+        }
+
+        public static float InOutCubic(float t)
+        {
+            t = Mathf.Clamp01(t);
+            if (t < 0.5f) return 4f * t * t * t;
+
+            float inverse = 1f - t;
+            return 1f - 4f * inverse * inverse * inverse;
         }
 
         public static float OutQuad(float t)

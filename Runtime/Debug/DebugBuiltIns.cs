@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -10,6 +11,13 @@ namespace Essential.Debugging
     /// </summary>
     internal static class DebugBuiltIns
     {
+        /// <summary>
+        /// What the Scenes menu's buttons call. Essential.Debug.Transition swaps these
+        /// so the debug bar loads behind a transition like the game does.
+        /// </summary>
+        internal static Action<int> SceneLoader = LoadScene;
+        internal static Action SceneReloader = ReloadActiveScene;
+
         // AfterAssembliesLoaded runs after DebugMenu's SubsystemRegistration reset, so
         // these survive it, and before any scene object's Awake.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
@@ -57,7 +65,7 @@ namespace Essential.Debugging
         static void RegisterScenes()
         {
             DebugMenu.BuiltInWatch("Scenes/Active", () => SceneManager.GetActiveScene().name);
-            DebugMenu.BuiltInButton("Scenes/Reload active", ReloadActiveScene);
+            DebugMenu.BuiltInButton("Scenes/Reload active", () => SceneReloader());
 
             // The build list is fixed for the life of the player, so it is read once.
             int sceneCount = SceneManager.sceneCountInBuildSettings;
@@ -65,13 +73,15 @@ namespace Essential.Debugging
             {
                 int index = buildIndex;
                 string name = Path.GetFileNameWithoutExtension(SceneUtility.GetScenePathByBuildIndex(index));
-                DebugMenu.BuiltInButton($"Scenes/Load/{index}: {name}", () => SceneManager.LoadScene(index));
+                DebugMenu.BuiltInButton($"Scenes/Load/{index}: {name}", () => SceneLoader(index));
             }
         }
 
+        internal static void LoadScene(int buildIndex) => SceneManager.LoadScene(buildIndex);
+
         // A scene opened straight from the editor need not be in the build list, and
         // then has no build index to reload by; the editor can still load it by path.
-        static void ReloadActiveScene()
+        internal static void ReloadActiveScene()
         {
             var active = SceneManager.GetActiveScene();
             if (active.buildIndex >= 0)

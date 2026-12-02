@@ -40,6 +40,30 @@ namespace Essential.Tests
         }
 
         [Test]
+        public void Reset_ClearsEveryPauseAndTheScale()
+        {
+            GameTime.Scale = 0.3f;
+            GameTime.Pause(Menu);
+            GameTime.Pause(Debugger);
+
+            GameTime.Reset();
+
+            Assert.That(GameTime.IsPaused, Is.False);
+            Assert.That(GameTime.Scale, Is.EqualTo(1f));
+            Assert.That(Time.timeScale, Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void Reset_KeepsHitEffects()
+        {
+            GameTime.EffectScale = 0f;
+
+            GameTime.Reset();
+
+            Assert.That(Time.timeScale, Is.EqualTo(0f));
+        }
+
+        [Test]
         public void Resume_OnlyReleasesItsOwnPause()
         {
             GameTime.Pause(Menu);

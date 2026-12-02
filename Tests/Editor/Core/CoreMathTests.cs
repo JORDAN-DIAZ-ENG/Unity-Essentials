@@ -28,6 +28,8 @@ namespace Essential.Tests
         [TestCase(EaseType.OutCubic)]
         [TestCase(EaseType.OutBack)]
         [TestCase(EaseType.OutExpo)]
+        [TestCase(EaseType.InOutQuad)]
+        [TestCase(EaseType.InOutCubic)]
         public void Ease_StartsAtZeroAndEndsAtOne(EaseType ease)
         {
             Assert.That(Ease.Evaluate(ease, 0f), Is.EqualTo(0f).Within(1e-5f));

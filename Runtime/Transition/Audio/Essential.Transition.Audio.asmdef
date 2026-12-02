@@ -1,0 +1,14 @@
+{
+    "name": "Essential.Transition.Audio",
+    "rootNamespace": "Essential.Transitions.AudioBridge",
+    "references": ["Essential.Transition", "Essential.Audio"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

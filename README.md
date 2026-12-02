@@ -19,8 +19,7 @@ Each module has its own guide in [`Documentation~`](Documentation~).
 | **Essential.ProceduralAnimation** | Two-bone IK and bone aiming for animating any rig in code. | [Procedural Animation](Documentation~/ProceduralAnimation.md) |
 | **Essential.Debug** | An in-game debug bar. Game code adds buttons, toggles, sliders, live values and panels with one line each. Editor and development builds only. | [Debug](Documentation~/Debug.md) |
 | **Essential.Menu** | uGUI menus without the boilerplate: a screen stack with back and focus handling, themed springy items, settings screens with no code, and starter screens. One theme asset swaps the whole look. | [Menu](Documentation~/Menu.md) |
-
-More modules to come (scene management).
+| **Essential.Transition** | Scene changes behind a cover with one call: fades, an iris, wipes, a dissolve or any mask texture. Restart and next-level shortcuts, a scene picker that survives renames, a no-code trigger, and fades for cutscenes and respawns. | [Transition](Documentation~/Transition.md) |
 
 ## Install
 
@@ -34,7 +33,7 @@ https://github.com/JORDAN-DIAZ-ENG/Unity-Essentials.git
 To pin a version, append a tag:
 
 ```
-https://github.com/JORDAN-DIAZ-ENG/Unity-Essentials.git#v0.4.2
+https://github.com/JORDAN-DIAZ-ENG/Unity-Essentials.git#v0.5.0
 ```
 
 Or add it straight to `Packages/manifest.json`:

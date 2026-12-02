@@ -21,6 +21,13 @@ when they end. Menus pause under their own key, and so does the debug menu, so
 closing the pause menu cannot unpause a debug pause. Write these rather than
 `Time.timeScale`, which is rewritten whenever any layer changes.
 
+`GameTime.Reset()` withdraws every pause and puts `Scale` back to 1, leaving hit
+effects to finish on their own. [Transition](Transition.md) calls it on every scene
+change, so a level never starts paused or in slow motion.
+
+The easing curves include `InOutQuad` and `InOutCubic`, which start and end
+gently. Transitions use them by default.
+
 ## Settings that save themselves
 
 `GameSettings` registers a setting by key and saves it to PlayerPrefs. The saved

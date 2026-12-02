@@ -71,6 +71,18 @@ namespace Essential
 
         public static bool IsPausedBy(object requester) => requester != null && _pauseRequests.Contains(requester);
 
+        /// <summary>
+        /// Withdraws every pause and puts <see cref="Scale"/> back to 1. Hit effects are
+        /// left to Essential.Juice, which ends them on its own. Essential.Transition calls
+        /// this on every scene change, so a level never starts paused or in slow motion.
+        /// </summary>
+        public static void Reset()
+        {
+            _pauseRequests.Clear();
+            _scale = 1f;
+            Apply();
+        }
+
         /// <summary>What hit effects multiply time by right now. Written by Essential.Juice.</summary>
         internal static float EffectScale
         {

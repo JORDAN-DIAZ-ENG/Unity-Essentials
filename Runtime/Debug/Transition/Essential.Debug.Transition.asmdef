@@ -1,0 +1,14 @@
+{
+    "name": "Essential.Debug.Transition",
+    "rootNamespace": "Essential.Debugging.TransitionTools",
+    "references": ["Essential.Debug", "Essential.Transition"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
