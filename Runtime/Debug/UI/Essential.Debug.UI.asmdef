@@ -1,0 +1,14 @@
+{
+    "name": "Essential.Debug.UI",
+    "rootNamespace": "Essential.Debugging.UITools",
+    "references": ["Essential.Debug", "Essential.UI"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

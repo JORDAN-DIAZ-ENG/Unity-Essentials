@@ -14,7 +14,7 @@ namespace Essential
     /// GameSettings.Bool("game.subtitles", () => _subtitles, v => _subtitles = v);
     /// </code>
     ///
-    /// Settings screens find settings by key (Essential.Menu's MenuBinding does this
+    /// Settings screens find settings by key (Essential.UI's MenuBinding does this
     /// with no code). The package registers display settings, and the audio and juice
     /// settings when those modules are installed: see <see cref="SettingKeys"/>.
     /// </summary>

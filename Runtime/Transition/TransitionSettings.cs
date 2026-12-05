@@ -30,7 +30,7 @@ namespace Essential.Transitions
         [Tooltip("With Essential.Audio: fade the music out along with the screen on every scene change. Turn off to keep a track playing across scenes.")]
         [SerializeField] bool _fadesMusic = true;
 
-        [Tooltip("With Essential.Menu: close every menu once the screen is covered, which also lifts their pause.")]
+        [Tooltip("With Essential.UI: close every menu once the screen is covered, which also lifts their pause.")]
         [SerializeField] bool _clearsMenus = true;
 
         [Tooltip("With Essential.Debug: the debug bar's Scenes menu loads through transitions.")]

@@ -18,7 +18,7 @@ Each module has its own guide in [`Documentation~`](Documentation~).
 | **Essential.Camera** | A third-person orbit camera that follows smoothly, pulls in at walls, swings round behind a moving target and reframes for speed. | [Camera](Documentation~/Camera.md) |
 | **Essential.ProceduralAnimation** | Two-bone IK and bone aiming for animating any rig in code. | [Procedural Animation](Documentation~/ProceduralAnimation.md) |
 | **Essential.Debug** | An in-game debug bar. Game code adds buttons, toggles, sliders, live values and panels with one line each. Editor and development builds only. | [Debug](Documentation~/Debug.md) |
-| **Essential.Menu** | uGUI menus without the boilerplate: a screen stack with back and focus handling, themed springy items, settings screens with no code, and starter screens. One theme asset swaps the whole look. | [Menu](Documentation~/Menu.md) |
+| **Essential.UI** | Menus and popups on one theme. Confirm dialogs, toasts, banners, floating damage numbers and tooltips in one call each, with no setup. uGUI menus without the boilerplate: a screen stack with back and focus handling, themed springy items, settings screens with no code, and starter screens. One theme asset swaps the whole look. | [UI](Documentation~/UI.md) |
 | **Essential.Transition** | Scene changes behind a cover with one call: fades, an iris, wipes, a dissolve or any mask texture. Restart and next-level shortcuts, a scene picker that survives renames, a no-code trigger, and fades for cutscenes and respawns. | [Transition](Documentation~/Transition.md) |
 
 ## Install
@@ -33,7 +33,7 @@ https://github.com/JORDAN-DIAZ-ENG/Unity-Essentials.git
 To pin a version, append a tag:
 
 ```
-https://github.com/JORDAN-DIAZ-ENG/Unity-Essentials.git#v0.5.0
+https://github.com/JORDAN-DIAZ-ENG/Unity-Essentials.git#v0.6.0
 ```
 
 Or add it straight to `Packages/manifest.json`:

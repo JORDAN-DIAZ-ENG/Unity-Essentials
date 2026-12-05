@@ -1,0 +1,14 @@
+{
+    "name": "Essential.Transition.UI",
+    "rootNamespace": "Essential.Transitions.UIBridge",
+    "references": ["Essential.Transition", "Essential.UI"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,17 @@
+{
+    "name": "Essential.UI.Juice",
+    "rootNamespace": "Essential.UI.JuiceBridge",
+    "references": [
+        "Essential.UI",
+        "Essential.Juice"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -5,3 +5,4 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("Essential.Debug.Juice")]
 [assembly: InternalsVisibleTo("Essential.Debug.Audio")]
 [assembly: InternalsVisibleTo("Essential.Debug.Transition")]
+[assembly: InternalsVisibleTo("Essential.Debug.UI")]

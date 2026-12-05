@@ -149,7 +149,7 @@ of the session:
 | Bridge | What it does | Switch |
 |---|---|---|
 | Audio | Fades the music out along with the screen on every scene change. | `Transition.FadesMusic` |
-| Menu | Closes every menu once the screen is covered, which also lifts their pause. | `Transition.ClearsMenus` |
+| UI | Closes every menu once the screen is covered, which also lifts their pause. | `Transition.ClearsMenus` |
 | Debug | The debug bar's Scenes menu loads through transitions. Also adds a Transition menu for trying fades and reading the state. | `Transition.RoutesDebugScenes` |
 
 Turn **Fades Music** off when one track should keep playing across scenes, such as

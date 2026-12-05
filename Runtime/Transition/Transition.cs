@@ -83,7 +83,7 @@ namespace Essential.Transitions
             set => _fadesMusic = value;
         }
 
-        /// <summary>With Essential.Menu, closes every menu once a scene change has covered the screen.</summary>
+        /// <summary>With Essential.UI, closes every menu once a scene change has covered the screen.</summary>
         public static bool ClearsMenus
         {
             get => _clearsMenus ?? Settings.ClearsMenus;

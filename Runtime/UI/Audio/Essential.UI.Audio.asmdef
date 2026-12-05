@@ -1,0 +1,17 @@
+{
+    "name": "Essential.UI.Audio",
+    "rootNamespace": "Essential.UI.AudioBridge",
+    "references": [
+        "Essential.UI",
+        "Essential.Audio"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

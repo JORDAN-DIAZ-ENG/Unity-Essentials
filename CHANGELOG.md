@@ -4,6 +4,58 @@ All notable changes to this package are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-05
+
+**Essential.Menu is now Essential.UI**, which also holds the new popups. Menus
+and popups share one theme. See [UI](Documentation~/UI.md), including its
+upgrade table.
+
+### Added
+
+- `Popup`, one call per popup, with nothing to place in the scene and no prefab:
+  - `Popup.Confirm(message, onYes, onNo, yes, no)`: a modal yes/no dialog on the
+    menu stack. Back counts as no, questions stack, and it pauses by default.
+  - `Popup.Toast(message)`: corner notices that stack, slide in and fade out.
+    Repeats merge into "Saved ×3", and extras wait their turn.
+  - `Popup.Banner(title, subtitle)`: a big centre announcement. Banners queue.
+  - `Popup.Float(text, worldPosition, style)`: floating text such as damage
+    numbers, pooled up to 64. Numbers that land on the same spot together stack
+    into a column. It runs on game time, so hitstop freezes it. The
+    styles are Default, Damage, Heal, Critical and Pickup.
+  - `Popup.Clear()`, `Popup.Camera` and `Popup.IsConfirmOpen`.
+- `Tooltip`: add it to a UI element and type the text. It shows on hover or on
+  pad/keyboard selection.
+- `PopupTrigger`: shows any popup from the inspector or a UnityEvent.
+- Popup settings on the theme: prefab overrides, timings, the toast corner and
+  count, floating text colours, and toast and banner sounds. **Tools > Essential
+  > UI > Create Popup Templates** writes the built-in popups as prefabs to restyle.
+- `MenuStack.Close(screen)` closes a screen that is not on top, and
+  `MenuStack.Contains(screen)` checks whether one is open.
+- `UIStyle.SizeOverride` sets a text's size instead of the theme's.
+- Bridges: banners give a light camera shake (Juice, which the theme can turn
+  off), and the debug bar gets a UI menu to fire popups and watch the stack (Debug).
+- Loading a scene clears floating text and tooltips, and closes open dialogs
+  without answering them.
+
+### Changed (breaking)
+
+- The namespace is now `Essential.UI` (it was `Essential.Menus`). The assemblies
+  are now `Essential.UI`, `Essential.UI.Audio` and `Essential.Transition.UI`.
+  The menu paths are **Tools > Essential > UI** and **Add Component > Essential > UI**.
+- `MenuTheme` is now `UITheme`, and `MenuStack.Theme` and `MenuStack.ThemeChanged`
+  are now `UITheme.Current` and `UITheme.Changed`. The default theme now loads from
+  `Resources/Essential/UITheme`. The old `Resources/Essential/MenuTheme` path is
+  still read as a fallback.
+- `MenuStyle`, `MenuStyleRole`, `MenuSkew`, `MenuSlantedLayout`, `MenuSounds` and
+  `MenuSound` are now `UIStyle`, `UIStyleRole`, `UISkew`, `UISlantedLayout`,
+  `UISounds` and `UISound`.
+- `MenuStack.Confirm(prefab, …)` is replaced by `Popup.Confirm(…)`, or by
+  `Popup.Confirm(prefab, …)` for your own dialog.
+- `MenuActions.Quit` now asks before quitting even when no dialog prefab is set,
+  using the theme's dialog. Turn off **Confirm Quit** to quit straight away.
+- Existing prefabs, scenes and theme assets keep working without changes, because
+  every script kept its GUID.
+
 ## [0.5.0] - 2026-12-02
 
 ### Added

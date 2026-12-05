@@ -46,7 +46,7 @@ The package registers these for you (see `SettingKeys`):
 - with Essential.Juice: screen shake intensity and hitstop on/off.
 
 `GameSettings.Find(key)` returns a `GameSetting` to read, write (which saves) and
-query for its range or options, for building any settings UI. Essential.Menu's
+query for its range or options, for building any settings UI. Essential.UI's
 `MenuBinding` does this with no code.
 
 ## Maths
