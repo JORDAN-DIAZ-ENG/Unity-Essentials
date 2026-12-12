@@ -13,12 +13,12 @@ Each module has its own guide in [`Documentation~`](Documentation~).
 | Module | What it gives you | Guide |
 |---|---|---|
 | **Essential.Core** | The foundation every module builds on: game time (pause, time scale and hit effects that never undo each other), settings that save themselves, and the maths Unity leaves out (frame-rate independent smoothing, springs, easing). | [Core](Documentation~/Core.md) |
-| **Essential.Audio** | Sound effects and music addressed by name, with free randomisation, pitch variation, voice pooling and music crossfades. | [Audio](Documentation~/Audio.md) |
+| **Essential.Audio** | Sound effects, music and voice lines addressed by name, with free randomisation, pitch variation, voice pooling and music crossfades. Voice lines queue, pause with the game, duck the music and carry timed subtitles you stamp against a waveform. | [Audio](Documentation~/Audio.md) |
 | **Essential.Juice** | Screen shake, camera kicks, hitstop, slow motion, hit flashes, punch/squash/stretch on any transform, dust puffs, and trauma-driven post effects on URP. Accessibility controls built in. | [Juice](Documentation~/Juice.md) |
 | **Essential.Camera** | A third-person orbit camera that follows smoothly, pulls in at walls, swings round behind a moving target and reframes for speed. | [Camera](Documentation~/Camera.md) |
 | **Essential.ProceduralAnimation** | Two-bone IK and bone aiming for animating any rig in code. | [Procedural Animation](Documentation~/ProceduralAnimation.md) |
 | **Essential.Debug** | An in-game debug bar. Game code adds buttons, toggles, sliders, live values and panels with one line each. Editor and development builds only. | [Debug](Documentation~/Debug.md) |
-| **Essential.UI** | Menus and popups on one theme. Confirm dialogs, toasts, banners, floating damage numbers and tooltips in one call each, with no setup. uGUI menus without the boilerplate: a screen stack with back and focus handling, themed springy items, settings screens with no code, and starter screens. One theme asset swaps the whole look. | [UI](Documentation~/UI.md) |
+| **Essential.UI** | Menus and popups on one theme. Confirm dialogs, toasts, banners, floating damage numbers and tooltips in one call each, with no setup. Subtitles for voice lines (or any text), with their own style asset and player settings for on/off and size. uGUI menus without the boilerplate: a screen stack with back and focus handling, themed springy items, settings screens with no code, and starter screens. One theme asset swaps the whole look. | [UI](Documentation~/UI.md) |
 | **Essential.Transition** | Scene changes behind a cover with one call: fades, an iris, wipes, a dissolve or any mask texture. Restart and next-level shortcuts, a scene picker that survives renames, a no-code trigger, and fades for cutscenes and respawns. | [Transition](Documentation~/Transition.md) |
 
 ## Install
@@ -33,7 +33,7 @@ https://github.com/JORDAN-DIAZ-ENG/Unity-Essentials.git
 To pin a version, append a tag:
 
 ```
-https://github.com/JORDAN-DIAZ-ENG/Unity-Essentials.git#v0.6.0
+https://github.com/JORDAN-DIAZ-ENG/Unity-Essentials.git#v0.7.0
 ```
 
 Or add it straight to `Packages/manifest.json`:

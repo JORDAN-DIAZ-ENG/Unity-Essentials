@@ -17,9 +17,12 @@ Assets/AudioBank/
 │       ├── crack_01.wav
 │       ├── crack_02.wav
 │       └── crack_03.wav
-└── BGM/
-    └── BossTheme/
-        └── boss.mp3
+├── BGM/
+│   └── BossTheme/
+│       └── boss.mp3
+└── Voicelines/
+    └── CaptainIntro/          <- one folder per line, exactly one clip
+        └── intro.wav
 ```
 
 A folder becomes one named sound holding every clip inside it. Playing that sound
@@ -116,16 +119,83 @@ AudioManager.SfxVolume = 0.8f;
 AudioManager.BgmVolume = 0.5f;
 ```
 
-The three volumes are registered as game settings, so they save and restore
-themselves (see [Settings that save themselves](Core.md#settings-that-save-themselves)).
+The four volumes (`MasterVolume`, `SfxVolume`, `BgmVolume` and `VoiceVolume`)
+are registered as game settings, so they save and restore themselves (see
+[Settings that save themselves](Core.md#settings-that-save-themselves)).
 
 Nothing needs to be placed in a scene. The runtime builds itself the first time a
 sound plays and survives scene loads.
 
+## Voice lines and subtitles
+
+Voice lines are a third kind of sound, next to effects and music. Each folder
+under `Voicelines/` is one line and holds exactly one clip. If a folder holds
+more, the first clip is used and a warning names the folder. Rebuilding the bank
+writes a `Voice` constant for each line.
+
+```csharp
+AudioManager.PlayVoice(Voice.CaptainIntro);                         // 2D, queued
+AudioManager.PlayVoice(Voice.GuardHalt, follow: guard.transform);   // plays from the guard
+AudioManager.SkipVoice();   // end this line, start the next
+AudioManager.StopVoice();   // stop and clear the queue, such as for a skipped cutscene
+```
+
+The rules:
+
+- **Lines queue.** A new line never cuts off the one playing. There is one queue
+  for every speaker.
+- **Duplicates are ignored.** Asking for a line that is already playing or queued
+  does nothing, and `PlayVoice` returns false.
+- **Lines pause with the game.** They follow `GameTime.IsPaused`, so the pause
+  menu stops them mid-word, but hitstop and slow motion don't.
+- **Lines are never pitch-shifted.** They have no random pitch, and the warp from
+  `SetWarp` and Juice skips them.
+- **Music ducks under dialogue.** The bank's **Duck Bgm To** sets how far it dips
+  (1 turns ducking off), and **Duck Fade Seconds** sets how fast.
+- **Followed lines stay audible.** With `follow`, a line is fully positional
+  within **Voice Near Distance** (5 m by default) and blends to plain 2D by
+  **Voice Far Distance** (20 m). Distance never makes it quieter. If the speaker
+  is destroyed, the line finishes from where it last was.
+- **A full scene load clears the queue.** Additive loads leave it alone.
+
+Read the state with `IsVoicePlaying`, `CurrentVoice`, `CurrentVoiceCue`,
+`CurrentVoiceTime`, `VoiceQueueCount` and `QueuedVoices`. Listen with the
+`VoiceLineStarted`, `VoiceCueChanged`, `VoiceLineEnded` and `VoiceQueueEmptied`
+events.
+
+### Subtitles
+
+A line's subtitles are a list of cues on its bank entry. Each cue has a start
+time, an optional speaker and the text, and shows until the next cue starts. The
+last cue shows until the clip ends. A line with no cues plays without subtitles.
+
+With Essential.UI installed, cues show on their own at the bottom of the screen.
+No extra call is needed. Their look is set on a subtitle style asset, separate
+from the menu theme (see [Subtitles](UI.md#subtitles)).
+
+Author cues in **Tools > Essential > Audio > Voice Line Editor**, or with the
+**Open Voice Line Editor** button on the bank:
+
+1. Pick the line. Click or drag on the waveform to move the playhead, or press
+   **Play** and **Pause** where a subtitle should start.
+2. Press **Add Cue At Playhead**, then type the text and pick a speaker. **Set To
+   Playhead** retimes a cue. Cues stay sorted by time, and every edit can be
+   undone.
+3. Speakers come from the bank's **Speakers** list: a name and the colour the
+   name shows in. A speaker that isn't on the list shows in the subtitle style's
+   default speaker colour.
+
+**Rebuilding keeps cues**, matched by the line's name, like the rest of the
+per-sound tuning.
+
+To try lines in play mode without writing code, use the debug bar's **Audio >
+Sound browser**, or the **Audio > Voice** section to watch the queue and skip
+lines.
+
 ## From the inspector
 
-For sounds picked by designers rather than by code, use `SfxRef` or `BgmRef`. They
-draw as a searchable dropdown of everything in the bank:
+For sounds picked by designers rather than by code, use `SfxRef`, `BgmRef` or
+`VoiceRef`. They draw as a searchable dropdown of everything in the bank:
 
 ```csharp
 public class Pickup : MonoBehaviour
@@ -138,7 +208,10 @@ public class Pickup : MonoBehaviour
 
 There is also an `AudioTrigger` component for the no-code case: add it, pick a
 sound, and either set it to fire on a lifecycle event or wire `Play()` to a
-button's `onClick`.
+button's `onClick`. Set its **Kind** to **Voice Line** to queue a line instead.
+**Positional** then makes the line follow the trigger's object, and **Play Once**
+ignores later calls until the object is loaded again, such as for a dialogue zone
+the player walks back into.
 
 ## Per-sound tuning
 

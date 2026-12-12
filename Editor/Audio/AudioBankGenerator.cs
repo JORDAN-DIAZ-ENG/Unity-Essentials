@@ -24,8 +24,10 @@ namespace Essential.Audio.Editor
     /// </summary>
     public static class AudioBankGenerator
     {
+        enum SoundKind { Sfx, Bgm, Voice }
+
         /// <summary>
-        /// Rescans both source folders and rewrites the bank and the constant
+        /// Rescans the source folders and rewrites the bank and the constant
         /// classes. Existing per-sound tuning is preserved by key.
         /// </summary>
         /// <param name="bank">The bank to rebuild.</param>
@@ -38,17 +40,20 @@ namespace Essential.Audio.Editor
                 return;
             }
 
-            var sfx = ScanFolder(bank._sfxSourceFolder, bank._sfx, isMusic: false);
-            var bgm = ScanFolder(bank._bgmSourceFolder, bank._bgm, isMusic: true);
+            var sfx = ScanFolder(bank._sfxSourceFolder, bank._sfx, SoundKind.Sfx, bank);
+            var bgm = ScanFolder(bank._bgmSourceFolder, bank._bgm, SoundKind.Bgm, bank);
+            var voice = ScanFolder(bank._voiceSourceFolder, bank._voice, SoundKind.Voice, bank);
 
             bank._sfx = sfx;
             bank._bgm = bgm;
+            bank._voice = voice;
             bank.InvalidateLookups();
 
             EditorUtility.SetDirty(bank);
 
             WriteConstants("Sfx", sfx, bank, "sound effects");
             WriteConstants("Bgm", bgm, bank, "music tracks");
+            WriteConstants("Voice", voice, bank, "voice lines");
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -56,7 +61,7 @@ namespace Essential.Audio.Editor
             if (logResult)
             {
                 Debug.Log($"[Essential.Audio] Rebuilt '{bank.name}': " +
-                          $"{sfx.Length} sound effects, {bgm.Length} music tracks.", bank);
+                          $"{sfx.Length} sound effects, {bgm.Length} music tracks, {voice.Length} voice lines.", bank);
             }
         }
 
@@ -68,8 +73,9 @@ namespace Essential.Audio.Editor
         {
             if (bank == null) return false;
 
-            return !Matches(bank._sfx, ScanFolder(bank._sfxSourceFolder, bank._sfx, isMusic: false))
-                || !Matches(bank._bgm, ScanFolder(bank._bgmSourceFolder, bank._bgm, isMusic: true));
+            return !Matches(bank._sfx, ScanFolder(bank._sfxSourceFolder, bank._sfx, SoundKind.Sfx))
+                || !Matches(bank._bgm, ScanFolder(bank._bgmSourceFolder, bank._bgm, SoundKind.Bgm))
+                || !Matches(bank._voice, ScanFolder(bank._voiceSourceFolder, bank._voice, SoundKind.Voice));
         }
 
         static bool Matches(AudioEntry[] current, AudioEntry[] fresh)
@@ -100,8 +106,12 @@ namespace Essential.Audio.Editor
         /// variants of a single sound. Clips sitting loose in the root become
         /// single-clip sounds named after the file, so a one-off does not need a
         /// folder of its own.
+        ///
+        /// Voice lines are the exception to randomisation: their subtitles are timed
+        /// against one recording, so a voice folder plays only its first clip.
         /// </summary>
-        static AudioEntry[] ScanFolder(string folder, AudioEntry[] existing, bool isMusic)
+        /// <param name="warnAbout">The bank to log warnings against, or null to scan quietly.</param>
+        static AudioEntry[] ScanFolder(string folder, AudioEntry[] existing, SoundKind kind, AudioBank warnAbout = null)
         {
             if (string.IsNullOrEmpty(folder) || !AssetDatabase.IsValidFolder(folder))
                 return Array.Empty<AudioEntry>();
@@ -114,7 +124,13 @@ namespace Essential.Audio.Editor
                 var clips = LoadClipsIn(subfolder, recursive: true);
                 if (clips.Length == 0) continue;
 
-                entries.Add(MakeEntry(NameOf(subfolder), clips, previous, isMusic));
+                if (kind == SoundKind.Voice && clips.Length > 1)
+                {
+                    WarnExtraVoiceClips(subfolder, clips, warnAbout);
+                    clips = new[] { clips[0] };
+                }
+
+                entries.Add(MakeEntry(NameOf(subfolder), clips, previous, kind));
             }
 
             foreach (var clip in LoadClipsIn(folder, recursive: false))
@@ -122,12 +138,21 @@ namespace Essential.Audio.Editor
                 var key = clip.name;
                 if (entries.Any(e => e._key == key)) continue;
 
-                entries.Add(MakeEntry(key, new[] { clip }, previous, isMusic));
+                entries.Add(MakeEntry(key, new[] { clip }, previous, kind));
             }
 
             return entries
                 .OrderBy(e => e._key, StringComparer.Ordinal)
                 .ToArray();
+        }
+
+        static void WarnExtraVoiceClips(string subfolder, AudioClip[] clips, AudioBank bank)
+        {
+            if (bank == null) return;
+
+            var ignored = string.Join(", ", clips.Skip(1).Select(clip => clip.name));
+            Debug.LogWarning($"[Essential.Audio] Voice line folder '{subfolder}' holds {clips.Length} clips. " +
+                             $"A voice line plays one clip, so it uses '{clips[0].name}' and ignores: {ignored}.", bank);
         }
 
         static Dictionary<string, AudioEntry> BuildPreviousLookup(AudioEntry[] existing)
@@ -147,13 +172,13 @@ namespace Essential.Audio.Editor
         /// <summary>
         /// Creates an entry, carrying over hand-authored tuning from the matching
         /// old entry. Volume and pitch tweaks are the expensive part of setting up
-        /// audio, so a rebuild must never throw them away.
+        /// audio, and subtitles are timed by hand, so a rebuild must never throw them away.
         ///
         /// This deliberately builds a fresh entry rather than mutating the old one,
         /// so that <see cref="NeedsRebuild"/> can scan without side effects.
         /// </summary>
         static AudioEntry MakeEntry(string key, AudioClip[] clips,
-                                    Dictionary<string, AudioEntry> previous, bool isMusic)
+                                    Dictionary<string, AudioEntry> previous, SoundKind kind)
         {
             if (previous.TryGetValue(key, out var carried))
             {
@@ -164,19 +189,21 @@ namespace Essential.Audio.Editor
                     _volume = carried._volume,
                     _pitchRange = carried._pitchRange,
                     _loop = carried._loop,
-                    _dopplerLevel = carried._dopplerLevel
+                    _dopplerLevel = carried._dopplerLevel,
+                    _cues = carried._cues ?? Array.Empty<VoiceCue>()
                 };
             }
 
             // Effects get a touch of pitch variation so repeats do not sound
-            // machine-gunned; music is left at its authored pitch and loops.
+            // machine-gunned; music is left at its authored pitch and loops; voice is
+            // never pitched, because a shifted voice sounds wrong.
             return new AudioEntry
             {
                 _key = key,
                 _clips = clips,
                 _volume = 1f,
-                _pitchRange = isMusic ? new Vector2(1f, 1f) : new Vector2(0.95f, 1.05f),
-                _loop = isMusic
+                _pitchRange = kind == SoundKind.Sfx ? new Vector2(0.95f, 1.05f) : new Vector2(1f, 1f),
+                _loop = kind == SoundKind.Bgm
             };
         }
 
@@ -240,7 +267,7 @@ namespace Essential.Audio.Editor
 
             var builder = new StringBuilder();
             builder.AppendLine("// <auto-generated>");
-            builder.AppendLine($"//     Generated from {bank._sfxSourceFolder} and {bank._bgmSourceFolder}");
+            builder.AppendLine($"//     Generated from {bank._sfxSourceFolder}, {bank._bgmSourceFolder} and {bank._voiceSourceFolder}");
             builder.AppendLine("//     by Essential > Audio. Edits will be overwritten on the next rebuild.");
             builder.AppendLine("// </auto-generated>");
             builder.AppendLine();

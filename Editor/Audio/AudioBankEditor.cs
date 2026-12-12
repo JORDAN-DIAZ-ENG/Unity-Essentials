@@ -19,12 +19,24 @@ namespace Essential.Audio.Editor
             DrawResourcesWarning(bank);
             DrawFolderWarnings(bank);
 
-            DrawDefaultInspector();
+            // Voice lines are edited in the Voice Line Editor window, so their entries
+            // are left out of the plain list, along with the pitch and loop fields
+            // that do not apply to them.
+            serializedObject.Update();
+            DrawPropertiesExcluding(serializedObject, "m_Script", "_voice");
+            serializedObject.ApplyModifiedProperties();
+
+            EditorGUILayout.Space();
+            if (GUILayout.Button("Open Voice Line Editor"))
+            {
+                VoiceLineEditorWindow.Open(bank);
+            }
 
             EditorGUILayout.Space();
 
             EditorGUILayout.LabelField(
-                $"{bank.SfxEntries.Count} sound effects, {bank.BgmEntries.Count} music tracks",
+                $"{bank.SfxEntries.Count} sound effects, {bank.BgmEntries.Count} music tracks, " +
+                $"{bank.VoiceEntries.Count} voice lines",
                 EditorStyles.miniLabel);
 
             using (new EditorGUI.DisabledScope(EditorApplication.isCompiling))
@@ -37,7 +49,8 @@ namespace Essential.Audio.Editor
 
             EditorGUILayout.HelpBox(
                 "Rebuilding rescans the source folders, refreshes the clip lists and regenerates " +
-                "the Sfx and Bgm constants. Per-sound volume, pitch and loop settings are kept.",
+                "the Sfx, Bgm and Voice constants. Per-sound volume, pitch and loop settings " +
+                "and voice line subtitles are kept.",
                 MessageType.None);
         }
 
@@ -99,6 +112,9 @@ namespace Essential.Audio.Editor
 
             if (!AssetDatabase.IsValidFolder(bank._bgmSourceFolder))
                 missing += "\nMusic: " + Quote(bank._bgmSourceFolder);
+
+            if (!AssetDatabase.IsValidFolder(bank._voiceSourceFolder))
+                missing += "\nVoice lines: " + Quote(bank._voiceSourceFolder);
 
             if (missing.Length == 0) return;
 

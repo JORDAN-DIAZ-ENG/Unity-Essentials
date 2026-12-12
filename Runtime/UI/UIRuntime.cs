@@ -23,10 +23,11 @@ namespace Essential.UI
         const string GameObjectName = "[Essential.UI]";
 
         // Above typical game HUD canvases, below Transition's cover and the debug
-        // menu's IMGUI. Floating text sits under menus so a pause screen hides it;
+        // menu's IMGUI. Subtitles and floating text sit under menus so a pause screen hides them;
         // toasts and banners sit over them so a "Saved" from a settings screen shows.
         const int MenuSortingOrder = 500;
         const int FloatSortingOrder = 490;
+        const int SubtitleSortingOrder = 480;
         const int NoticeSortingOrder = 510;
         const int TooltipSortingOrder = 520;
 
@@ -43,6 +44,7 @@ namespace Essential.UI
         internal BannerQueue Banners { get; private set; }
         internal FloatTextLayer Floats { get; private set; }
         internal TooltipLayer Tooltips { get; private set; }
+        internal SubtitleLayer Subtitles { get; private set; }
 
         /// <summary>The live runtime, or null if nothing has needed it yet. Never creates it.</summary>
         internal static UIRuntime Existing => _instance;
@@ -110,6 +112,7 @@ namespace Essential.UI
 
         void BuildPopupLayers()
         {
+            Subtitles = new SubtitleLayer(CreateLayer("Subtitles", SubtitleSortingOrder));
             Floats = new FloatTextLayer(CreateLayer("Floating Text", FloatSortingOrder));
             var notices = CreateLayer("Notices", NoticeSortingOrder);
             Toasts = new ToastStack(notices);
@@ -151,6 +154,7 @@ namespace Essential.UI
             Toasts.Tick(unscaledDeltaSeconds);
             Banners.Tick(unscaledDeltaSeconds);
             Tooltips.Tick(unscaledDeltaSeconds);
+            Subtitles.Tick(unscaledDeltaSeconds);
 
             // Game time: hitstop and pause freeze floating text along with the action.
             Floats.Tick(Time.deltaTime, Popup.Camera);

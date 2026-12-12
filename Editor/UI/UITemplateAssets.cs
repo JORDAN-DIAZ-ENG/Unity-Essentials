@@ -22,6 +22,8 @@ namespace Essential.UI.Editor
 
         public const string PausePath = TemplatesFolder + "/PauseScreen.prefab";
         public const string SettingsPath = TemplatesFolder + "/SettingsScreen.prefab";
+        public const string AudioSettingsPath = TemplatesFolder + "/AudioSettingsScreen.prefab";
+        public const string DisplaySettingsPath = TemplatesFolder + "/DisplaySettingsScreen.prefab";
         public const string ConfirmPath = TemplatesFolder + "/ConfirmDialog.prefab";
 
         public const string PopupsFolder = Root + "/Popups";

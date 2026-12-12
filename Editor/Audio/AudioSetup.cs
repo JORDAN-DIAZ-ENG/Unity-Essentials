@@ -20,6 +20,7 @@ namespace Essential.Audio.Editor
 
             AudioBankGenerator.EnsureAssetFolder(bank._sfxSourceFolder);
             AudioBankGenerator.EnsureAssetFolder(bank._bgmSourceFolder);
+            AudioBankGenerator.EnsureAssetFolder(bank._voiceSourceFolder);
 
             AudioBankGenerator.Rebuild(bank);
             AudioBankLocator.Invalidate();

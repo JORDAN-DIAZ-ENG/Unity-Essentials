@@ -4,6 +4,68 @@ All notable changes to this package are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-12
+
+**Voice lines with subtitles.** Audio gets a third kind of sound next to effects
+and music, and UI shows its subtitles on its own. See
+[Voice lines and subtitles](Documentation~/Audio.md#voice-lines-and-subtitles)
+and [Subtitles](Documentation~/UI.md#subtitles).
+
+### Added
+
+- Voice lines: one folder per line under `Assets/AudioBank/Voicelines` (exactly
+  one clip; extra clips are ignored with a warning), a generated `Voice` class,
+  and `VoiceRef` for the inspector. **Set Up Audio** creates the folder.
+- `AudioManager.PlayVoice(voice, follow, volume)`, `SkipVoice()` and `StopVoice()`.
+  Lines queue and never interrupt each other, and a line that is already playing
+  or queued is ignored. Lines pause with `GameTime.IsPaused` (not hitstop or slow
+  motion), duck the music, are never pitch-shifted or warped, and a full scene
+  load clears the queue. With `follow`, a line is positional up close and blends
+  to plain 2D with distance, so it stays audible.
+- Voice state and events: `IsVoicePlaying`, `CurrentVoice`, `CurrentVoiceCue`,
+  `CurrentVoiceTime`, `VoiceQueueCount`, `QueuedVoices`, and `VoiceLineStarted`,
+  `VoiceCueChanged`, `VoiceLineEnded` and `VoiceQueueEmptied`.
+- `AudioManager.VoiceVolume`, saved as the `audio.voice` setting.
+- Bank settings for voice: its mixer group, music duck level and fade time, near
+  and far distances for followed lines, and a **Speakers** list of names and the
+  colour each name shows in.
+- Subtitle cues on each voice entry (start time, speaker, text). Each cue shows
+  until the next one starts. Rebuilding the bank keeps them.
+- **Tools > Essential > Audio > Voice Line Editor**: a window for timing cues
+  against the line's waveform, with play, pause, scrubbing, Add Cue At Playhead
+  and Set To Playhead. Every edit can be undone. The bank inspector has a button
+  that opens it.
+- `Subtitles` in Essential.UI: `Show(line, speaker, speakerColor, seconds)`,
+  `Hide()`, `Enabled`, `Size` (Small, Medium or Large) and `IsShowing`. Subtitles
+  sit under menus, so the pause menu covers them. The `ui.subtitles` and
+  `ui.subtitleSize` settings save the player's choices.
+- `SubtitleStyle`, an asset for the subtitle look, kept apart from the menu theme:
+  font, font style, text colour, alignment, default speaker colour, a font size
+  for each of Small, Medium and Large, the box (colour, sprite, width, padding,
+  bottom gap) and an optional custom `SubtitleView` prefab. **Tools > Essential >
+  UI > Create Subtitle Style** creates it at `Resources/Essential/SubtitleStyle`.
+  Edits during play apply to the line on screen.
+- Bridges: with Audio and UI both installed, voice line cues drive the subtitles,
+  with no code (`Essential.UI.Audio`).
+- `AudioTrigger` can queue a voice line: set **Kind** to **Voice Line**.
+  **Positional** makes it follow the object, and **Play Once** ignores later
+  calls until the object is loaded again.
+- Debug bar: a **Voice** volume slider; **Audio > Voice** with the current line,
+  the current subtitle, the queue, **Skip line** and **Stop and clear queue**; and
+  voice lines in the sound browser.
+
+### Changed
+
+- The settings template is now a hub with two pages. **Audio** has the four
+  volumes, subtitles on or off and subtitle size. **Display** has fullscreen,
+  screen shake and hitstop. **Create Screen Templates** never overwrites a
+  prefab, so a project that already has `SettingsScreen.prefab` keeps its old
+  page, without the voice and subtitle rows. Delete it and run the menu item again
+  to get the hub.
+- A speaker colour's alpha is ignored, and the colour picker no longer shows it.
+  New list entries start fully transparent, which drew an invisible name that
+  still pushed the line sideways.
+
 ## [0.6.0] - 2026-12-05
 
 **Essential.Menu is now Essential.UI**, which also holds the new popups. Menus

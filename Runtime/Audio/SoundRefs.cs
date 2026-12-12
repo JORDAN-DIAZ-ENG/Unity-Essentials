@@ -54,4 +54,28 @@ namespace Essential.Audio
         public override int GetHashCode() => _key == null ? 0 : _key.GetHashCode();
         public override string ToString() => _key;
     }
+
+    /// <summary>
+    /// A serializable reference to a voice line in the bank.
+    /// The voice twin of <see cref="SfxRef"/>; a separate type so the inspector
+    /// dropdown offers voice lines only.
+    /// </summary>
+    [Serializable]
+    public struct VoiceRef : IEquatable<VoiceRef>
+    {
+        [SerializeField] string _key;
+
+        public VoiceRef(string key) => _key = key;
+
+        public string Key => _key;
+        public bool IsEmpty => string.IsNullOrEmpty(_key);
+
+        public static implicit operator VoiceRef(string key) => new VoiceRef(key);
+        public static implicit operator string(VoiceRef reference) => reference._key;
+
+        public bool Equals(VoiceRef other) => _key == other._key;
+        public override bool Equals(object obj) => obj is VoiceRef other && Equals(other);
+        public override int GetHashCode() => _key == null ? 0 : _key.GetHashCode();
+        public override string ToString() => _key;
+    }
 }

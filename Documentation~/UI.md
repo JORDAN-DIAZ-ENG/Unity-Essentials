@@ -159,12 +159,57 @@ Sound keys are played through `UISounds.Player`. With Essential.Audio installed
 that is wired automatically, and the keys are the bank's sound names. Any other
 audio system can assign its own player.
 
+## Subtitles
+
+One line of text at the bottom of the screen, above the safe area. It sits under
+menus, so the pause menu covers it.
+
+With Essential.Audio installed, voice lines show their cues here on their own.
+See [Voice lines and subtitles](Audio.md#voice-lines-and-subtitles). To show text
+without a recorded line, such as in a cutscene, call it yourself:
+
+```csharp
+Subtitles.Show("Get to the ship!", speaker: "Captain");
+Subtitles.Show("Hurry!", seconds: 2f);   // hides itself after 2 real-time seconds
+Subtitles.Hide();
+```
+
+A new line while one is up swaps the text in place. Showing and hiding fade, on
+real time, so lines still fade out while the game is paused. Whether subtitles
+show (`Subtitles.Enabled`) and how big they are (`Subtitles.Size`: Small, Medium
+or Large) are player settings, saved under `SettingKeys.Subtitles` and
+`SettingKeys.SubtitleSize`. Turning subtitles back on mid-line shows the current
+line again.
+
+**The look is not part of the theme.** It lives on a `SubtitleStyle` asset, so
+dialogue can look different from the menus. Run **Tools > Essential > UI > Create
+Subtitle Style** to create it at `Resources/Essential/SubtitleStyle` and select
+it. Until it exists, built-in defaults are used. It holds:
+
+- the font, font style, text colour and alignment;
+- the default colour for a speaker name the audio bank gives no colour;
+- the font size for each of Small, Medium and Large;
+- the box: background colour, an optional background sprite (one with borders is
+  drawn sliced), its width as a share of the screen, padding and the gap from the
+  bottom of the screen;
+- an optional custom box: a prefab with a `SubtitleView` on its root and its
+  label set. A custom box keeps its own look; only the font size is applied.
+
+Edits made during play show on the line on screen straight away. Set
+`SubtitleStyle.Current` to swap styles from code.
+
 ## Settings screens with no code
 
 `MenuBinding` connects a Slider, Toggle or `MenuChoice` to a
 [game setting](Core.md#settings-that-save-themselves) by key, so a settings screen needs
 no code: the row shows the live value and writes back, and saves, as the player
 changes it. The settings template binds every key in `SettingKeys`.
+
+The settings template is a hub with two pages: **Audio** (the four volumes,
+subtitles on or off, and subtitle size) and **Display** (fullscreen, screen shake
+and hitstop). **Create Screen Templates** never overwrites an existing prefab, so
+a project that already has `SettingsScreen.prefab` keeps its old single page.
+Delete it and run the menu item again to get the hub.
 
 A bound row whose key nobody registered hides itself. The settings template
 therefore works in a game without Audio or Juice.

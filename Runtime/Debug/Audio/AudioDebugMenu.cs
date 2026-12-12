@@ -4,9 +4,10 @@ using UnityEngine;
 namespace Essential.Debugging.AudioTools
 {
     /// <summary>
-    /// Adds an Audio menu to the debug bar: live volume sliders, a muffle test, and a
-    /// searchable browser that plays any sound or track in the bank, so a sound can be
-    /// auditioned in game without wiring it to anything.
+    /// Adds an Audio menu to the debug bar: live volume sliders, a muffle test, the
+    /// voice line queue with skip and stop, and a searchable browser that plays any
+    /// sound, track or voice line in the bank, so it can be auditioned in game
+    /// without wiring it to anything.
     /// </summary>
     internal static class AudioDebugMenu
     {
@@ -29,6 +30,13 @@ namespace Essential.Debugging.AudioTools
             DebugMenu.BuiltInSlider("Audio/Volume/Master", () => AudioManager.MasterVolume, value => AudioManager.MasterVolume = value, 0f, 1f);
             DebugMenu.BuiltInSlider("Audio/Volume/Effects", () => AudioManager.SfxVolume, value => AudioManager.SfxVolume = value, 0f, 1f);
             DebugMenu.BuiltInSlider("Audio/Volume/Music", () => AudioManager.BgmVolume, value => AudioManager.BgmVolume = value, 0f, 1f);
+            DebugMenu.BuiltInSlider("Audio/Volume/Voice", () => AudioManager.VoiceVolume, value => AudioManager.VoiceVolume = value, 0f, 1f);
+
+            DebugMenu.BuiltInButton("Audio/Voice/Skip line", AudioManager.SkipVoice);
+            DebugMenu.BuiltInButton("Audio/Voice/Stop and clear queue", AudioManager.StopVoice);
+            DebugMenu.BuiltInWatch("Audio/Voice/Playing", CurrentVoiceDescription);
+            DebugMenu.BuiltInWatch("Audio/Voice/Subtitle", () => AudioManager.CurrentVoiceCue?.Text ?? "-");
+            DebugMenu.BuiltInWatch("Audio/Voice/Queue", QueueDescription);
 
             DebugMenu.BuiltInPanel("Audio/Sound browser", DrawBrowser);
             DebugMenu.BuiltInButton("Audio/Music/Stop", () => AudioManager.StopBgm(MusicFadeSeconds));
@@ -72,6 +80,13 @@ namespace Essential.Debugging.AudioTools
             }
 
             GUILayout.Space(8f);
+            GUILayout.Label("Voice lines (queued)");
+            foreach (var entry in bank.VoiceEntries)
+            {
+                if (Matches(entry.Key) && GUILayout.Button(entry.Key)) AudioManager.PlayVoice(entry.Key);
+            }
+
+            GUILayout.Space(8f);
             GUILayout.Label("Effects");
             foreach (var entry in bank.SfxEntries)
             {
@@ -79,6 +94,30 @@ namespace Essential.Debugging.AudioTools
             }
 
             GUILayout.EndScrollView();
+        }
+
+        static string CurrentVoiceDescription()
+        {
+            var line = AudioManager.CurrentVoice;
+            if (line == null) return "-";
+
+            var clip = line.GetClip(0);
+            var length = clip != null ? clip.length : 0f;
+            return $"{line.Key}  {AudioManager.CurrentVoiceTime:0.0} / {length:0.0} s";
+        }
+
+        static string QueueDescription()
+        {
+            if (AudioManager.VoiceQueueCount == 0) return "empty";
+
+            var keys = new System.Text.StringBuilder();
+            foreach (var line in AudioManager.QueuedVoices)
+            {
+                if (keys.Length > 0) keys.Append(", ");
+                keys.Append(line.Key);
+            }
+
+            return keys.ToString();
         }
 
         static bool Matches(string key)

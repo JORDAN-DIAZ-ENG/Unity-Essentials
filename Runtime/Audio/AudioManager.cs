@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Essential.Audio
@@ -11,9 +13,10 @@ namespace Essential.Audio
     /// AudioManager.PlaySfxAt(Sfx.FootstepsGrass, transform.position);
     /// AudioManager.PlayBgm(Bgm.BossTheme, fadeIn: 1f)
     ///             .Finished += StartNextTrack;
+    /// AudioManager.PlayVoice(Voice.CaptainIntro);
     /// </code>
     ///
-    /// The Sfx and Bgm constants are generated into the game's own scripts folder
+    /// The Sfx, Bgm and Voice constants are generated into the game's own scripts folder
     /// from the bank's source folders, so the package never has to know about them.
     /// </summary>
     public static class AudioManager
@@ -27,6 +30,7 @@ namespace Essential.Audio
         static float _masterVolume = 1f;
         static float _sfxVolume = 1f;
         static float _bgmVolume = 1f;
+        static float _voiceVolume = 1f;
         static bool _volumesSeeded;
 
         // AudioSource pitch is limited to ±3, and a pitch of zero stops playback
@@ -102,6 +106,13 @@ namespace Essential.Audio
         {
             get { EnsureVolumes(); return _bgmVolume; }
             set { EnsureVolumes(); _bgmVolume = Mathf.Clamp01(value); RefreshVolume(); }
+        }
+
+        /// <summary>Volume for voice lines only.</summary>
+        public static float VoiceVolume
+        {
+            get { EnsureVolumes(); return _voiceVolume; }
+            set { EnsureVolumes(); _voiceVolume = Mathf.Clamp01(value); RefreshVolume(); }
         }
 
         // ------------------------------------------------------------------
@@ -253,6 +264,129 @@ namespace Essential.Audio
         }
 
         // ------------------------------------------------------------------
+        // Voice lines
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Queues a voice line. Lines play one at a time in the order they were
+        /// queued; a new line never cuts off the one playing. Its subtitles, if it
+        /// has any, show on their own when Essential.UI is installed.
+        ///
+        /// A voice line pauses while the game is paused, ducks the music while it
+        /// plays, and is never pitch-shifted or warped. A full scene load clears
+        /// the queue.
+        /// </summary>
+        /// <param name="voice">A generated constant such as <c>Voice.CaptainIntro</c>, or a serialized <see cref="VoiceRef"/>.</param>
+        /// <param name="follow">
+        /// The line plays from this transform: positional when the listener is near,
+        /// blending to plain 2D with distance so it is never too far away to hear.
+        /// Leave null for a 2D line.
+        /// </param>
+        /// <param name="volume">Multiplied on top of the entry's own volume trim.</param>
+        /// <returns>False when the line is missing, or is already playing or queued.</returns>
+        public static bool PlayVoice(VoiceRef voice, Transform follow = null, float volume = 1f)
+        {
+            var entry = ResolveVoice(voice);
+            if (entry == null) return false;
+
+            var runtime = AudioRuntime.Get();
+            if (runtime == null) return false;
+
+            return runtime.Voice.Enqueue(entry, follow, volume);
+        }
+
+        /// <summary>Ends the current voice line now and starts the next one in the queue.</summary>
+        public static void SkipVoice()
+        {
+            var runtime = AudioRuntime.Existing;
+            if (runtime != null) runtime.Voice.Skip();
+        }
+
+        /// <summary>Stops the current voice line and clears the queue, such as for a skipped cutscene.</summary>
+        public static void StopVoice()
+        {
+            var runtime = AudioRuntime.Existing;
+            if (runtime != null) runtime.Voice.StopAll();
+        }
+
+        /// <summary>True while a voice line is playing or paused.</summary>
+        public static bool IsVoicePlaying
+        {
+            get
+            {
+                var runtime = AudioRuntime.Existing;
+                return runtime != null && runtime.Voice.IsBusy;
+            }
+        }
+
+        /// <summary>The line playing now, or null.</summary>
+        public static AudioEntry CurrentVoice
+        {
+            get
+            {
+                var runtime = AudioRuntime.Existing;
+                return runtime != null ? runtime.Voice.CurrentLine : null;
+            }
+        }
+
+        /// <summary>The subtitle showing now, or null between lines and before a line's first cue.</summary>
+        public static VoiceCue? CurrentVoiceCue
+        {
+            get
+            {
+                var runtime = AudioRuntime.Existing;
+                return runtime != null ? runtime.Voice.CurrentCue : null;
+            }
+        }
+
+        /// <summary>Seconds into the current line, or 0 when none is playing.</summary>
+        public static float CurrentVoiceTime
+        {
+            get
+            {
+                var runtime = AudioRuntime.Existing;
+                return runtime != null ? runtime.Voice.CurrentTimeSeconds : 0f;
+            }
+        }
+
+        /// <summary>How many lines are waiting behind the current one.</summary>
+        public static int VoiceQueueCount
+        {
+            get
+            {
+                var runtime = AudioRuntime.Existing;
+                return runtime != null ? runtime.Voice.QueuedCount : 0;
+            }
+        }
+
+        /// <summary>The lines waiting behind the current one, next first.</summary>
+        public static IEnumerable<AudioEntry> QueuedVoices
+        {
+            get
+            {
+                var runtime = AudioRuntime.Existing;
+                return runtime != null ? runtime.Voice.QueuedLines : Array.Empty<AudioEntry>();
+            }
+        }
+
+        /// <summary>A voice line started playing.</summary>
+        public static event Action<AudioEntry> VoiceLineStarted;
+
+        /// <summary>The subtitle changed. Null means nothing should show, such as before a line's first cue or after it ends.</summary>
+        public static event Action<VoiceCue?> VoiceCueChanged;
+
+        /// <summary>A voice line finished, was skipped or was stopped.</summary>
+        public static event Action<AudioEntry> VoiceLineEnded;
+
+        /// <summary>The last queued line ended, so no voice is playing.</summary>
+        public static event Action VoiceQueueEmptied;
+
+        internal static void RaiseVoiceLineStarted(AudioEntry line) => VoiceLineStarted?.Invoke(line);
+        internal static void RaiseVoiceCueChanged(VoiceCue? cue) => VoiceCueChanged?.Invoke(cue);
+        internal static void RaiseVoiceLineEnded(AudioEntry line) => VoiceLineEnded?.Invoke(line);
+        internal static void RaiseVoiceQueueEmptied() => VoiceQueueEmptied?.Invoke();
+
+        // ------------------------------------------------------------------
         // Warp
         // ------------------------------------------------------------------
 
@@ -386,6 +520,39 @@ namespace Essential.Audio
             return entry;
         }
 
+        /// <summary>The voice-line twin of <see cref="ResolveSfx"/>.</summary>
+        public static AudioEntry ResolveVoice(VoiceRef voice)
+        {
+            var bank = Bank;
+            if (bank == null)
+            {
+                WarnNoBank();
+                return null;
+            }
+
+            if (voice.IsEmpty)
+            {
+                Debug.LogWarning("[Essential.Audio] A voice line was played with no line assigned.");
+                return null;
+            }
+
+            var entry = bank.GetVoice(voice.Key);
+            if (entry == null)
+            {
+                Debug.LogWarning($"[Essential.Audio] No voice line named '{voice.Key}' in the bank. " +
+                                 "Rebuild the bank if you just added the folder.");
+                return null;
+            }
+
+            if (!entry.HasClips)
+            {
+                Debug.LogWarning($"[Essential.Audio] Voice line '{voice.Key}' has no clip.");
+                return null;
+            }
+
+            return entry;
+        }
+
         // ------------------------------------------------------------------
         // Internals
         // ------------------------------------------------------------------
@@ -401,7 +568,12 @@ namespace Essential.Audio
             _masterVolume = 1f;
             _sfxVolume = 1f;
             _bgmVolume = 1f;
+            _voiceVolume = 1f;
             _volumesSeeded = false;
+            VoiceLineStarted = null;
+            VoiceCueChanged = null;
+            VoiceLineEnded = null;
+            VoiceQueueEmptied = null;
             _warpPitchScale = 1f;
             _warpCutoffHz = NoFilterCutoffHz;
             _warpNewSounds = true;
@@ -415,6 +587,7 @@ namespace Essential.Audio
             GameSettings.Float(SettingKeys.MasterVolume, () => MasterVolume, value => MasterVolume = value, 0f, 1f);
             GameSettings.Float(SettingKeys.EffectsVolume, () => SfxVolume, value => SfxVolume = value, 0f, 1f);
             GameSettings.Float(SettingKeys.MusicVolume, () => BgmVolume, value => BgmVolume = value, 0f, 1f);
+            GameSettings.Float(SettingKeys.VoiceVolume, () => VoiceVolume, value => VoiceVolume = value, 0f, 1f);
         }
 
         static void ResolveBank()
@@ -433,6 +606,7 @@ namespace Essential.Audio
             _masterVolume = bank.MasterVolume;
             _sfxVolume = bank.SfxVolume;
             _bgmVolume = bank.BgmVolume;
+            _voiceVolume = bank.VoiceVolume;
             _volumesSeeded = true;
         }
 
@@ -443,6 +617,7 @@ namespace Essential.Audio
 
             runtime.RefreshBgmVolume();
             runtime.RefreshLoopVolumes();
+            runtime.RefreshVoiceVolume();
         }
 
         static void WarnNoBank()

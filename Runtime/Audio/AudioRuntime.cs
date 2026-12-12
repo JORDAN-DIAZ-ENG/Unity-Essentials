@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Essential.Audio
 {
@@ -66,7 +67,15 @@ namespace Essential.Audio
         // result so that changing master volume mid-track recomputes correctly.
         float _bgmScale = 1f;
 
-        float BgmTargetVolume => BgmVolumeFor(_bgmScale);
+        // Voice lines get a source of their own, outside the warp and the one-shot
+        // pool, so a burst of effects can never steal a line mid-sentence.
+        AudioSource _voiceSource;
+        VoicePlayer _voice;
+
+        // How far the music is ducked under voice right now: 1 is full volume.
+        float _bgmDuck = 1f;
+
+        float BgmTargetVolume => BgmVolumeFor(_bgmScale) * _bgmDuck;
 
         AudioSource ActiveBgm => _usingA ? _bgmA : _bgmB;
 
@@ -79,6 +88,8 @@ namespace Essential.Audio
                 if (_bank != null) RebuildVoices();
             }
         }
+
+        internal VoicePlayer Voice => _voice;
 
         internal bool IsBgmPlaying
         {
@@ -142,6 +153,18 @@ namespace Essential.Audio
             BuildSources();
         }
 
+        void OnEnable() => SceneManager.sceneLoaded += HandleSceneLoaded;
+
+        void OnDisable() => SceneManager.sceneLoaded -= HandleSceneLoaded;
+
+        // Dialogue from the last level talking over the new one is almost always a
+        // bug, so a full scene change clears the queue. Additive loads, such as
+        // streaming in a level chunk, leave the conversation going.
+        void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (mode == LoadSceneMode.Single && _voice != null) _voice.StopAll();
+        }
+
         void OnApplicationQuit() => _quitting = true;
 
         void OnDestroy()
@@ -153,6 +176,8 @@ namespace Essential.Audio
         {
             _bgmA = CreateSource("BGM A");
             _bgmB = CreateSource("BGM B");
+            _voiceSource = CreateSource("Voice Line", canWarp: false);
+            _voice = new VoicePlayer(_voiceSource);
             RebuildVoices();
         }
 
@@ -192,6 +217,7 @@ namespace Essential.Audio
 
             if (_bgmA != null) _bgmA.outputAudioMixerGroup = _bank.BgmMixerGroup;
             if (_bgmB != null) _bgmB.outputAudioMixerGroup = _bank.BgmMixerGroup;
+            if (_voiceSource != null) _voiceSource.outputAudioMixerGroup = _bank.VoiceMixerGroup;
 
             if (_sfxVoices == null) return;
             foreach (var voice in _sfxVoices)
@@ -200,7 +226,7 @@ namespace Essential.Audio
             }
         }
 
-        AudioSource CreateSource(string label)
+        AudioSource CreateSource(string label, bool canWarp = true)
         {
             // Each source gets its own child object so positioned sounds can move
             // independently and so the hierarchy stays readable while debugging.
@@ -217,6 +243,8 @@ namespace Essential.Audio
             // past and bends its pitch. Doppler is therefore off unless a sound's
             // bank entry (or a loop) asks for it, and every play sets it afresh.
             source.dopplerLevel = 0f;
+
+            if (!canWarp) return source;
 
             // A disabled filter costs nothing, so every source carries one ready
             // for the warp rather than adding and removing them mid-play.
@@ -465,10 +493,14 @@ namespace Essential.Audio
             for (int i = 0; i < _liveLoops.Count; i++) RefreshLoopVolume(_liveLoops[i]);
         }
 
-        // LateUpdate so a loop reads its target after the target has moved this frame.
+        // LateUpdate so loops and voice lines read their targets after the targets
+        // have moved this frame.
         void LateUpdate()
         {
             for (int i = _liveLoops.Count - 1; i >= 0; i--) TickLoop(_liveLoops[i]);
+
+            if (_voice != null) _voice.Tick();
+            UpdateBgmDuck();
         }
 
         void TickLoop(LoopPlayback playback)
@@ -524,6 +556,33 @@ namespace Essential.Audio
             Debug.LogWarning($"[Essential.Audio] {_liveLoops.Count} looping sounds are playing at once. " +
                              "A loop that is never stopped keeps its source forever, so check that every " +
                              "SfxLoop that is played is also stopped.");
+        }
+
+        // ------------------------------------------------------------------
+        // Voice lines
+        // ------------------------------------------------------------------
+
+        internal void RefreshVoiceVolume()
+        {
+            if (_voice != null) _voice.RefreshVolume();
+        }
+
+        /// <summary>
+        /// Eases the music down while a voice line is playing and back up after the
+        /// last one, on real time so a paused game still recovers its music.
+        /// </summary>
+        void UpdateBgmDuck()
+        {
+            var isVoiceBusy = _voice != null && _voice.IsBusy;
+            var target = isVoiceBusy && _bank != null ? _bank.DuckBgmTo : 1f;
+            if (Mathf.Approximately(_bgmDuck, target)) return;
+
+            var fadeSeconds = _bank != null ? _bank.DuckFadeSeconds : 0f;
+            _bgmDuck = fadeSeconds > 0f
+                ? Mathf.MoveTowards(_bgmDuck, target, Time.unscaledDeltaTime / fadeSeconds)
+                : target;
+
+            RefreshBgmVolume();
         }
 
         // ------------------------------------------------------------------
@@ -676,6 +735,10 @@ namespace Essential.Audio
 
             if (source != null) source.volume = target;
             _fadeInRoutine = null;
+
+            // The target was captured when the fade began, so catch up on any duck
+            // or volume change that happened during it.
+            RefreshBgmVolume();
         }
 
         IEnumerator FadeOutAndStop(AudioSource source, float duration)

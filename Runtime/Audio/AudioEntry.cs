@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Essential.Audio
@@ -38,6 +39,11 @@ namespace Essential.Audio
         [Range(0f, 5f)]
         [SerializeField] internal float _dopplerLevel;
 
+        // Voice lines only: the subtitles, in time order. Hidden from the plain entry
+        // list because the Voice Line Editor window edits them.
+        [HideInInspector]
+        [SerializeField] internal VoiceCue[] _cues = Array.Empty<VoiceCue>();
+
         /// <summary>The id this entry is addressed by, e.g. <c>"FootstepsGrass"</c>.</summary>
         public string Key => _key;
 
@@ -54,6 +60,31 @@ namespace Essential.Audio
         public int ClipCount => _clips == null ? 0 : _clips.Length;
 
         public bool HasClips => ClipCount > 0;
+
+        /// <summary>A voice line's subtitles, in time order. Empty for sound effects, music and lines with no subtitles.</summary>
+        public IReadOnlyList<VoiceCue> Cues => _cues ?? Array.Empty<VoiceCue>();
+
+        public bool HasCues => _cues != null && _cues.Length > 0;
+
+        /// <summary>
+        /// The cue showing at <paramref name="seconds"/> into the clip, or -1 before
+        /// the first cue. Each cue lasts until the next one starts, so the last cue
+        /// stays up until the clip ends. Assumes the cues are in time order, which
+        /// the editor keeps them in.
+        /// </summary>
+        public int CueIndexAt(float seconds)
+        {
+            if (!HasCues) return -1;
+
+            var index = -1;
+            for (int i = 0; i < _cues.Length; i++)
+            {
+                if (_cues[i]._startSeconds > seconds) break;
+                index = i;
+            }
+
+            return index;
+        }
 
         /// <summary>Picks one of the entry's clips at random. Null when the entry is empty.</summary>
         public AudioClip PickClip()

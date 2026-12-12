@@ -48,6 +48,7 @@ namespace Essential.Audio.Editor
 
                 if (IsUnder(normalized, bank._sfxSourceFolder)) return true;
                 if (IsUnder(normalized, bank._bgmSourceFolder)) return true;
+                if (IsUnder(normalized, bank._voiceSourceFolder)) return true;
             }
 
             return false;

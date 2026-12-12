@@ -40,9 +40,12 @@ namespace Essential.UI.Editor
             UITemplateAssets.EnsureTextMeshProEssentials();
             UITemplateAssets.EnsureFolder(UITemplateAssets.TemplatesFolder);
 
-            // Built in dependency order: Pause links to Settings and Confirm.
+            // Built in dependency order: Pause links to Settings and Confirm, and
+            // Settings links to its pages.
             var confirm = SavePrefab(BuildConfirm(), UITemplateAssets.ConfirmPath).GetComponent<MenuConfirm>();
-            var settings = SavePrefab(BuildSettings(), UITemplateAssets.SettingsPath).GetComponent<MenuScreen>();
+            var audioPage = SavePrefab(BuildAudioSettings(), UITemplateAssets.AudioSettingsPath).GetComponent<MenuScreen>();
+            var displayPage = SavePrefab(BuildDisplaySettings(), UITemplateAssets.DisplaySettingsPath).GetComponent<MenuScreen>();
+            var settings = SavePrefab(BuildSettings(audioPage, displayPage), UITemplateAssets.SettingsPath).GetComponent<MenuScreen>();
             SavePrefab(BuildPause(settings, confirm), UITemplateAssets.PausePath);
 
             AssetDatabase.SaveAssets();
@@ -67,6 +70,29 @@ namespace Essential.UI.Editor
             AssetDatabase.SaveAssets();
             Debug.Log($"[Essential.UI] Popup templates are in {UITemplateAssets.PopupsFolder}. " +
                       "Edit one, then set it on your UITheme to use it.");
+        }
+
+        /// <summary>
+        /// Creates the subtitle style asset where the runtime looks for it (or selects
+        /// the existing one). Subtitles use built-in defaults until it exists.
+        /// </summary>
+        [UnityEditor.MenuItem("Tools/Essential/UI/Create Subtitle Style", priority = 303)]
+        public static void CreateSubtitleStyle()
+        {
+            const string path = "Assets/Resources/" + SubtitleStyle.ResourcePath + ".asset";
+
+            var style = AssetDatabase.LoadAssetAtPath<SubtitleStyle>(path);
+            if (style == null)
+            {
+                UITemplateAssets.EnsureFolder(System.IO.Path.GetDirectoryName(path).Replace('\\', '/'));
+                style = ScriptableObject.CreateInstance<SubtitleStyle>();
+                AssetDatabase.CreateAsset(style, path);
+                AssetDatabase.SaveAssets();
+                Debug.Log($"[Essential.UI] Created the subtitle style at {path}.");
+            }
+
+            Selection.activeObject = style;
+            EditorGUIUtility.PingObject(style);
         }
 
         [UnityEditor.MenuItem("Tools/Essential/UI/Build Demo Scene", priority = 320)]
@@ -135,28 +161,65 @@ namespace Essential.UI.Editor
             return screen.gameObject;
         }
 
-        static GameObject BuildSettings()
+        // Settings is a short hub of pages, because every row on one page no longer
+        // fits a 1080p screen. Rows bind by key; rows whose module is missing hide themselves.
+        static GameObject BuildSettings(MenuScreen audioPage, MenuScreen displayPage)
         {
             var screen = UIFactory.CreateScreen("SettingsScreen", null);
             var actions = screen.gameObject.AddComponent<MenuActions>();
             var panel = CreateMainPanel(screen, "Settings");
 
-            // Rows bind by key; rows whose module is missing hide themselves.
+            var openAudio = UIFactory.CreateButton(panel, "Audio");
+            UnityEventTools.AddObjectPersistentListener(openAudio.onClick, actions.Open, audioPage);
+
+            var openDisplay = UIFactory.CreateButton(panel, "Display");
+            UnityEventTools.AddObjectPersistentListener(openDisplay.onClick, actions.Open, displayPage);
+
+            AddBackButton(panel, actions);
+            SetReference(screen, "_firstSelected", openAudio);
+            return screen.gameObject;
+        }
+
+        static GameObject BuildAudioSettings()
+        {
+            var screen = UIFactory.CreateScreen("AudioSettingsScreen", null);
+            var actions = screen.gameObject.AddComponent<MenuActions>();
+            var panel = CreateMainPanel(screen, "Audio");
+
             var first = UIFactory.CreateSliderRow(panel, "Master Volume", SettingKeys.MasterVolume);
             UIFactory.CreateSliderRow(panel, "Effects Volume", SettingKeys.EffectsVolume);
             UIFactory.CreateSliderRow(panel, "Music Volume", SettingKeys.MusicVolume);
-            UIFactory.CreateSliderRow(panel, "Screen Shake", SettingKeys.ShakeIntensity);
-            UIFactory.CreateToggleRow(panel, "Hitstop", SettingKeys.Hitstop);
-            UIFactory.CreateToggleRow(panel, "Fullscreen", SettingKeys.Fullscreen);
+            UIFactory.CreateSliderRow(panel, "Voice Volume", SettingKeys.VoiceVolume);
+            UIFactory.CreateToggleRow(panel, "Subtitles", SettingKeys.Subtitles);
+            UIFactory.CreateChoiceRow(panel, "Subtitle Size", SettingKeys.SubtitleSize);
+
+            AddBackButton(panel, actions);
+            SetReference(screen, "_firstSelected", first);
+            return screen.gameObject;
+        }
+
+        static GameObject BuildDisplaySettings()
+        {
+            var screen = UIFactory.CreateScreen("DisplaySettingsScreen", null);
+            var actions = screen.gameObject.AddComponent<MenuActions>();
+            var panel = CreateMainPanel(screen, "Display");
+
+            var first = UIFactory.CreateToggleRow(panel, "Fullscreen", SettingKeys.Fullscreen);
             UIFactory.CreateChoiceRow(panel, "Resolution", SettingKeys.Resolution);
             UIFactory.CreateChoiceRow(panel, "Quality", SettingKeys.Quality);
             UIFactory.CreateToggleRow(panel, "V-Sync", SettingKeys.VSync);
+            UIFactory.CreateSliderRow(panel, "Screen Shake", SettingKeys.ShakeIntensity);
+            UIFactory.CreateToggleRow(panel, "Hitstop", SettingKeys.Hitstop);
 
-            var back = UIFactory.CreateButton(panel, "Back");
-            UnityEventTools.AddVoidPersistentListener(back.onClick, actions.Close);
-
+            AddBackButton(panel, actions);
             SetReference(screen, "_firstSelected", first);
             return screen.gameObject;
+        }
+
+        static void AddBackButton(Transform panel, MenuActions actions)
+        {
+            var back = UIFactory.CreateButton(panel, "Back");
+            UnityEventTools.AddVoidPersistentListener(back.onClick, actions.Close);
         }
 
         // The same dialog Popup.Confirm builds at runtime, saved as a prefab to edit.

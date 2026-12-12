@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Essential.Audio.Editor
 {
     /// <summary>
-    /// Draws <see cref="SfxRef"/> and <see cref="BgmRef"/> as a searchable dropdown
+    /// Draws <see cref="SfxRef"/>, <see cref="BgmRef"/> and <see cref="VoiceRef"/> as a searchable dropdown
     /// of the bank's sounds instead of a raw text field.
     ///
     /// This is what buys back the one thing an enum gave for free. A key that is no
@@ -135,6 +135,12 @@ namespace Essential.Audio.Editor
     public sealed class BgmRefDrawer : SoundRefDrawer
     {
         protected override IEnumerable<AudioEntry> EntriesIn(AudioBank bank) => bank.BgmEntries;
+    }
+
+    [CustomPropertyDrawer(typeof(VoiceRef))]
+    public sealed class VoiceRefDrawer : SoundRefDrawer
+    {
+        protected override IEnumerable<AudioEntry> EntriesIn(AudioBank bank) => bank.VoiceEntries;
     }
 
     /// <summary>
