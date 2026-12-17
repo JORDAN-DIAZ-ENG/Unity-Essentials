@@ -392,6 +392,43 @@ namespace Essential.Audio.Tests
             Assert.That(sharedSource.dopplerLevel, Is.EqualTo(0f));
         }
 
+        [Test]
+        public void LoopHearingRange_SetsLinearFalloff_LiveAndAcrossPlays()
+        {
+            var loop = new SfxLoop(LoopKey, new Vector3(1f, 0f, 0f)) { HearingRange = new Vector2(3f, 25f) };
+
+            loop.Play();
+            Assert.That(loop.CurrentSource.rolloffMode, Is.EqualTo(AudioRolloffMode.Linear));
+            Assert.That(loop.CurrentSource.minDistance, Is.EqualTo(3f));
+            Assert.That(loop.CurrentSource.maxDistance, Is.EqualTo(25f));
+
+            loop.HearingRange = new Vector2(5f, 10f);
+            Assert.That(loop.CurrentSource.maxDistance, Is.EqualTo(10f));
+
+            loop.Stop();
+            loop.Play();
+            Assert.That(loop.CurrentSource.minDistance, Is.EqualTo(5f));
+
+            loop.HearingRange = null;
+            Assert.That(loop.CurrentSource.rolloffMode, Is.EqualTo(AudioRolloffMode.Logarithmic));
+        }
+
+        [Test]
+        public void ReusedLoopSource_DoesNotCarryAnotherLoopsHearingRange()
+        {
+            var fan = new SfxLoop(LoopKey, new Vector3(1f, 0f, 0f)) { HearingRange = new Vector2(3f, 25f) };
+            fan.Play();
+            var sharedSource = fan.CurrentSource;
+            fan.Stop();
+
+            var plain = new SfxLoop(LoopKey, new Vector3(1f, 0f, 0f));
+            plain.Play();
+
+            Assume.That(plain.CurrentSource, Is.SameAs(sharedSource));
+            Assert.That(sharedSource.rolloffMode, Is.EqualTo(AudioRolloffMode.Logarithmic));
+            Assert.That(sharedSource.maxDistance, Is.EqualTo(500f));
+        }
+
         // ------------------------------------------------------------------
         // Pool separation
         // ------------------------------------------------------------------

@@ -29,6 +29,7 @@ namespace Essential.Audio
         float _volume = 1f;
         float _pitch = 1f;
         float? _dopplerLevel;
+        Vector2? _hearingRange;
         bool _hasWarnedCannotPlay;
         LoopPlayback _playback;
 
@@ -131,6 +132,30 @@ namespace Essential.Audio
                 _dopplerLevel = value.HasValue ? Mathf.Max(0f, value.Value) : (float?)null;
                 if (IsPlaying) _playback.Runtime.RefreshLoopDoppler(_playback);
             }
+        }
+
+        /// <summary>
+        /// How far a positional loop carries, in meters: full volume within
+        /// <c>x</c>, fading linearly to silence at <c>y</c>. Use it for a machine
+        /// hum or a fan that should fill its own corner and not the whole level.
+        /// Leave null for Unity's default falloff, which is loud only up close but
+        /// stays faintly audible out to 500 m. It is kept between plays and
+        /// applied live.
+        /// </summary>
+        public Vector2? HearingRange
+        {
+            get => _hearingRange;
+            set
+            {
+                _hearingRange = value.HasValue ? ClampRange(value.Value) : (Vector2?)null;
+                if (IsPlaying) _playback.Runtime.RefreshLoopHearingRange(_playback);
+            }
+        }
+
+        static Vector2 ClampRange(Vector2 range)
+        {
+            var full = Mathf.Max(0.01f, range.x);
+            return new Vector2(full, Mathf.Max(full + 0.01f, range.y));
         }
 
         /// <summary>True from <see cref="Play"/> until <see cref="Stop"/>, even while fading in. False during a fade-out.</summary>

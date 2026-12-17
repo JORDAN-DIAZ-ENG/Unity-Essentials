@@ -96,6 +96,10 @@ shorthand: it creates the loop, plays it and hands it back.
   sound, raise **Doppler Level** on its bank entry (it applies to that sound's
   one-shots and loops). To turn it on for one loop from code, set
   `loop.DopplerLevel = 1f`, or set it back to `null` to use the bank's value.
+- A positional loop uses Unity's default falloff: loud only up close, but still
+  faintly audible 500 m away. To keep a hum or fan to its own area, set
+  `loop.HearingRange = new Vector2(3f, 25f)`: full volume within 3 m, fading to
+  silence at 25 m. Set it back to `null` for the default.
 
 `PlaySfxLooping` is obsolete: its loop shares the one-shot voices and ignores the
 warp and live volume changes.

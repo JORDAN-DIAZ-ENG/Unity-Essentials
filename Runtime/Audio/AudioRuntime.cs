@@ -406,6 +406,7 @@ namespace Essential.Audio
             source.clip = clip;
             source.loop = true;
             RefreshLoopDoppler(playback);
+            RefreshLoopHearingRange(playback);
             source.outputAudioMixerGroup = _bank != null ? _bank.SfxMixerGroup : null;
             PlaceLoop(playback);
 
@@ -478,6 +479,25 @@ namespace Essential.Audio
             if (playback.Source == null) return;
 
             playback.Source.dopplerLevel = playback.Owner.DopplerLevel ?? playback.EntryDopplerLevel;
+        }
+
+        internal void RefreshLoopHearingRange(LoopPlayback playback)
+        {
+            var source = playback.Source;
+            if (source == null) return;
+
+            if (playback.Owner.HearingRange is Vector2 range)
+            {
+                source.rolloffMode = AudioRolloffMode.Linear;
+                source.minDistance = range.x;
+                source.maxDistance = range.y;
+            }
+            else
+            {
+                source.rolloffMode = AudioRolloffMode.Logarithmic;
+                source.minDistance = 1f;
+                source.maxDistance = 500f;
+            }
         }
 
         internal void RefreshLoopVolume(LoopPlayback playback)
