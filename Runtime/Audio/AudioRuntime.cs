@@ -35,7 +35,10 @@ namespace Essential.Audio
             public bool AlwaysWarps;
             public int StartFrame;
             public bool IsExempt;
+            public float MuffleCutoffHz = AudioManager.NoFilterCutoffHz;
         }
+
+        const float FullyMuffledCutoffHz = 600f;
 
         readonly List<WarpTarget> _warpTargets = new List<WarpTarget>();
         readonly Dictionary<AudioSource, WarpTarget> _warpTargetBySource = new Dictionary<AudioSource, WarpTarget>();
@@ -279,6 +282,7 @@ namespace Essential.Audio
             target.AlwaysWarps = alwaysWarps;
             target.StartFrame = Time.frameCount;
             target.IsExempt = false;
+            target.MuffleCutoffHz = AudioManager.NoFilterCutoffHz;
             ApplyWarp(target);
         }
 
@@ -291,15 +295,10 @@ namespace Essential.Audio
             if (!target.AlwaysWarps && AudioManager.ShouldExemptNewSound && target.StartFrame >= AudioManager.ExemptSoundsFromFrame)
                 target.IsExempt = true;
 
-            if (target.IsExempt)
-            {
-                target.Source.pitch = target.BasePitch;
-                target.Filter.enabled = false;
-                return;
-            }
-
-            float cutoff = AudioManager.WarpCutoffHz;
-            target.Source.pitch = target.BasePitch * AudioManager.WarpPitchScale;
+            float cutoff = target.IsExempt
+                ? target.MuffleCutoffHz
+                : Mathf.Min(AudioManager.WarpCutoffHz, target.MuffleCutoffHz);
+            target.Source.pitch = target.IsExempt ? target.BasePitch : target.BasePitch * AudioManager.WarpPitchScale;
             target.Filter.enabled = cutoff < AudioManager.NoFilterCutoffHz;
             target.Filter.cutoffFrequency = cutoff;
         }
@@ -416,6 +415,7 @@ namespace Essential.Audio
             source.pitch = playback.EntryPitch;
             BeginWarp(source, alwaysWarps: true);
             RefreshLoopPitch(playback);
+            RefreshLoopMuffle(playback);
 
             if (fadeIn > 0f)
             {
@@ -498,6 +498,18 @@ namespace Essential.Audio
                 source.minDistance = 1f;
                 source.maxDistance = 500f;
             }
+        }
+
+        internal void RefreshLoopMuffle(LoopPlayback playback)
+        {
+            if (playback.Source == null) return;
+            if (!_warpTargetBySource.TryGetValue(playback.Source, out var target)) return;
+
+            float muffle = playback.Owner.Muffle;
+            target.MuffleCutoffHz = muffle <= 0f
+                ? AudioManager.NoFilterCutoffHz
+                : AudioManager.NoFilterCutoffHz * Mathf.Pow(FullyMuffledCutoffHz / AudioManager.NoFilterCutoffHz, muffle);
+            ApplyWarp(target);
         }
 
         internal void RefreshLoopVolume(LoopPlayback playback)

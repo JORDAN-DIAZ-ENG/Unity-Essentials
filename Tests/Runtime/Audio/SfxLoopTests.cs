@@ -429,6 +429,57 @@ namespace Essential.Audio.Tests
             Assert.That(sharedSource.maxDistance, Is.EqualTo(500f));
         }
 
+        [Test]
+        public void LoopMuffle_CutsHighFrequencies_LiveAndClearsAtZero()
+        {
+            var loop = new SfxLoop(LoopKey, new Vector3(1f, 0f, 0f));
+            loop.Play();
+            var filter = loop.CurrentSource.GetComponent<AudioLowPassFilter>();
+            Assume.That(filter.enabled, Is.False);
+
+            loop.Muffle = 1f;
+            Assert.That(filter.enabled, Is.True);
+            Assert.That(filter.cutoffFrequency, Is.EqualTo(600f).Within(1f));
+
+            loop.Muffle = 0.5f;
+            Assert.That(filter.cutoffFrequency, Is.GreaterThan(600f).And.LessThan(AudioManager.NoFilterCutoffHz));
+
+            loop.Muffle = 0f;
+            Assert.That(filter.enabled, Is.False);
+        }
+
+        [Test]
+        public void LoopMuffle_AndWarp_TheLowerCutoffWins()
+        {
+            var loop = new SfxLoop(LoopKey) { Muffle = 1f };
+            loop.Play();
+            var filter = loop.CurrentSource.GetComponent<AudioLowPassFilter>();
+
+            AudioManager.SetWarp(1f, 300f, warpNewSounds: true);
+            Assert.That(filter.cutoffFrequency, Is.EqualTo(300f).Within(1f));
+
+            AudioManager.SetWarp(1f, 5000f, warpNewSounds: true);
+            Assert.That(filter.cutoffFrequency, Is.EqualTo(600f).Within(1f));
+
+            AudioManager.ClearWarp();
+            Assert.That(filter.cutoffFrequency, Is.EqualTo(600f).Within(1f), "clearing the warp should leave the muffle");
+        }
+
+        [Test]
+        public void ReusedLoopSource_DoesNotCarryAnotherLoopsMuffle()
+        {
+            var muffled = new SfxLoop(LoopKey) { Muffle = 1f };
+            muffled.Play();
+            var sharedSource = muffled.CurrentSource;
+            muffled.Stop();
+
+            var clear = new SfxLoop(LoopKey);
+            clear.Play();
+
+            Assume.That(clear.CurrentSource, Is.SameAs(sharedSource));
+            Assert.That(sharedSource.GetComponent<AudioLowPassFilter>().enabled, Is.False);
+        }
+
         // ------------------------------------------------------------------
         // Pool separation
         // ------------------------------------------------------------------

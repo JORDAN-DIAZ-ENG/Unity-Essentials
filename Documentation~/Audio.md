@@ -100,6 +100,10 @@ shorthand: it creates the loop, plays it and hands it back.
   faintly audible 500 m away. To keep a hum or fan to its own area, set
   `loop.HearingRange = new Vector2(3f, 25f)`: full volume within 3 m, fading to
   silence at 25 m. Set it back to `null` for the default.
+- `loop.Muffle` runs from 0 (clear) to 1 (heard through a wall) and cuts the high
+  frequencies. Ease it rather than snapping it, for example toward 1 while a wall
+  is between the listener and the loop. A warp still applies on top; whichever
+  cuts more wins.
 
 `PlaySfxLooping` is obsolete: its loop shares the one-shot voices and ignores the
 warp and live volume changes.

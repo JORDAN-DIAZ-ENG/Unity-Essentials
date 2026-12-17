@@ -30,6 +30,7 @@ namespace Essential.Audio
         float _pitch = 1f;
         float? _dopplerLevel;
         Vector2? _hearingRange;
+        float _muffle;
         bool _hasWarnedCannotPlay;
         LoopPlayback _playback;
 
@@ -149,6 +150,23 @@ namespace Essential.Audio
             {
                 _hearingRange = value.HasValue ? ClampRange(value.Value) : (Vector2?)null;
                 if (IsPlaying) _playback.Runtime.RefreshLoopHearingRange(_playback);
+            }
+        }
+
+        /// <summary>
+        /// How muffled the loop sounds, from 0 (clear) to 1 (heard through a wall).
+        /// It cuts the high frequencies, so ease it in and out over a few frames
+        /// rather than snapping. A warp from <see cref="AudioManager.SetWarp"/>
+        /// still applies; whichever cuts more wins. It is kept between plays and
+        /// applied live.
+        /// </summary>
+        public float Muffle
+        {
+            get => _muffle;
+            set
+            {
+                _muffle = Mathf.Clamp01(value);
+                if (IsPlaying) _playback.Runtime.RefreshLoopMuffle(_playback);
             }
         }
 
