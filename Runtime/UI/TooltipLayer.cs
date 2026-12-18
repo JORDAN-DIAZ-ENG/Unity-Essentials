@@ -126,11 +126,12 @@ namespace Essential.UI
 
             target.Rect.GetWorldCorners(Corners);
             var eventCamera = target.EventCamera;
+            var layerCamera = UIRuntime.Existing != null ? UIRuntime.Existing.CanvasCamera : null;
 
             foreach (var corner in Corners)
             {
                 var screen = RectTransformUtility.WorldToScreenPoint(eventCamera, corner);
-                if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_layer, screen, null, out var local)) return false;
+                if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_layer, screen, layerCamera, out var local)) return false;
 
                 min = Vector2.Min(min, local);
                 max = Vector2.Max(max, local);

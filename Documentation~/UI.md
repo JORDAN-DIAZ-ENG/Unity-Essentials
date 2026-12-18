@@ -198,6 +198,27 @@ it. Until it exists, built-in defaults are used. It holds:
 Edits made during play show on the line on screen straight away. Set
 `SubtitleStyle.Current` to swap styles from code.
 
+## Drawing through your camera
+
+The UI draws as a Screen Space - Overlay canvas by default, which is drawn
+after post-processing, so a CRT filter or vignette never touches it. To have
+the effect apply, add **UI Host Canvas** (`UIHostCanvas`) to one of your own
+Screen Space - Camera canvases. Menus, popups, subtitles, toasts, tooltips and
+floating text then draw the way that canvas does: its render mode, camera,
+plane distance and sorting layer are copied every frame, so a camera picked in
+`Awake` or `Start`, or swapped mid-play, is followed.
+
+Nothing moves under your canvas, so it can unload with its scene. The UI keeps
+its own scaler (1920 x 1080, half width and half height) and sorting orders
+(480 to 520) on top of the host's sorting layer.
+
+Several hosts can be active at once. The most recently enabled one wins, and
+disabling it hands back to the one before, so a cutscene canvas on another
+camera can take over and give the UI back when it turns off. With no host
+active, or while the top one is an overlay, has no camera or is World Space,
+the UI draws as an overlay again. Scene transitions keep their own overlay
+canvas.
+
 ## Settings screens with no code
 
 `MenuBinding` connects a Slider, Toggle or `MenuChoice` to a

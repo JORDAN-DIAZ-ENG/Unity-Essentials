@@ -83,7 +83,7 @@ namespace Essential.UI
             slot.IsActive = true;
         }
 
-        public void Tick(float deltaSeconds, Camera camera)
+        public void Tick(float deltaSeconds, Camera camera, Camera canvasCamera)
         {
             float riseDistance = UITheme.Current.FloatRiseDistance;
 
@@ -100,7 +100,7 @@ namespace Essential.UI
                     continue;
                 }
 
-                if (!TryPlace(slot.WorldPosition, camera, out var local))
+                if (!TryPlace(slot.WorldPosition, camera, canvasCamera, out var local))
                 {
                     slot.View.SetAlpha(0f);
                     continue;
@@ -118,7 +118,7 @@ namespace Essential.UI
             for (int i = 0; i < _slots.Length; i++) Deactivate(ref _slots[i]);
         }
 
-        bool TryPlace(Vector3 worldPosition, Camera camera, out Vector2 local)
+        bool TryPlace(Vector3 worldPosition, Camera camera, Camera canvasCamera, out Vector2 local)
         {
             local = Vector2.zero;
             if (camera == null) return false;
@@ -128,7 +128,7 @@ namespace Essential.UI
             // Behind the camera: the projection mirrors it onto the screen.
             if (screen.z < 0f) return false;
 
-            return RectTransformUtility.ScreenPointToLocalPointInRectangle(_layer, screen, null, out local);
+            return RectTransformUtility.ScreenPointToLocalPointInRectangle(_layer, screen, canvasCamera, out local);
         }
 
         float StackOffsetFor(Vector3 worldPosition, float rowHeight)

@@ -4,6 +4,22 @@ All notable changes to this package are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-17
+
+### Added
+
+- `UIHostCanvas`: add it to a Screen Space - Camera canvas and Essential.UI
+  draws through that canvas's camera, so post-processing such as a CRT filter
+  applies to menus, popups and subtitles. Render mode, camera, plane distance
+  and sorting layer are mirrored every frame; nothing is reparented. With
+  several hosts the most recently enabled wins and hands back when disabled.
+  See [Drawing through your camera](Documentation~/UI.md#drawing-through-your-camera).
+
+### Fixed
+
+- Floating text and tooltips land in the right place when the UI canvas draws
+  through a camera instead of as an overlay.
+
 ## [0.7.2] - 2026-12-16
 
 ### Added
