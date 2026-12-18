@@ -99,7 +99,7 @@ namespace Essential.Audio.Editor
                 return;
             }
 
-            AssetDatabase.SaveAssets();
+            AssetDatabase.SaveAssetIfDirty(bank);
             Debug.Log($"[Essential.Audio] Moved the bank to {to}.", bank);
         }
 

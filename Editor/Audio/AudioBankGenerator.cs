@@ -55,7 +55,7 @@ namespace Essential.Audio.Editor
             WriteConstants("Bgm", bgm, bank, "music tracks");
             WriteConstants("Voice", voice, bank, "voice lines");
 
-            AssetDatabase.SaveAssets();
+            AssetDatabase.SaveAssetIfDirty(bank);
             AssetDatabase.Refresh();
 
             if (logResult)

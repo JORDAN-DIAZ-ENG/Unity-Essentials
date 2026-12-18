@@ -22,7 +22,6 @@ namespace Essential.Debugging.Editor
                 EnsureAssetFolder(Path.GetDirectoryName(SettingsAssetPath).Replace('\\', '/'));
                 settings = ScriptableObject.CreateInstance<DebugMenuSettings>();
                 AssetDatabase.CreateAsset(settings, SettingsAssetPath);
-                AssetDatabase.SaveAssets();
                 Debug.Log($"[Essential.Debug] Created DebugMenuSettings at {SettingsAssetPath}.", settings);
             }
 

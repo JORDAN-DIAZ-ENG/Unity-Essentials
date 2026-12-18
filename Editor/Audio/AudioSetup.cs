@@ -84,7 +84,6 @@ namespace Essential.Audio.Editor
 
             var bank = ScriptableObject.CreateInstance<AudioBank>();
             AssetDatabase.CreateAsset(bank, BankAssetPath);
-            AssetDatabase.SaveAssets();
 
             Debug.Log($"[Essential.Audio] Created a new AudioBank at {BankAssetPath}.", bank);
             return bank;

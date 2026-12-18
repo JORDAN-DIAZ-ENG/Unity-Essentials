@@ -48,7 +48,6 @@ namespace Essential.Juice.Editor
 
             var settings = ScriptableObject.CreateInstance<JuiceSettings>();
             AssetDatabase.CreateAsset(settings, SettingsAssetPath);
-            AssetDatabase.SaveAssets();
 
             Debug.Log($"[Essential.Juice] Created JuiceSettings at {SettingsAssetPath}.", settings);
             return settings;

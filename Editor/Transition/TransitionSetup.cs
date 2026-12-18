@@ -33,7 +33,7 @@ namespace Essential.Transitions.Editor
                 settingsObject.ApplyModifiedPropertiesWithoutUndo();
             }
 
-            AssetDatabase.SaveAssets();
+            AssetDatabase.SaveAssetIfDirty(settings);
             Selection.activeObject = settings;
             EditorGUIUtility.PingObject(settings);
         }
@@ -58,8 +58,6 @@ namespace Essential.Transitions.Editor
 
             WritePreset("Diagonal", new TransitionLook(TransitionShape.Diagonal, Color.black, WipeSeconds, EaseType.InOutQuad));
             WritePreset("Dissolve", new TransitionLook(TransitionShape.Dissolve, Color.black, 0.6f, EaseType.Linear, 0.1f));
-
-            AssetDatabase.SaveAssets();
         }
 
         static void WritePreset(string name, TransitionLook cover, TransitionLook? reveal = null)

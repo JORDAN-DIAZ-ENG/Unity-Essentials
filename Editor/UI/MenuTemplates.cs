@@ -23,14 +23,16 @@ namespace Essential.UI.Editor
         [UnityEditor.MenuItem("Tools/Essential/UI/Create Themes", priority = 300)]
         public static void CreateThemes()
         {
-            UIThemePresets.CreateSimple(UITemplateAssets.SimpleThemePath);
-            UIThemePresets.CreateStylish(UITemplateAssets.StylishThemePath);
+            var simple = UIThemePresets.CreateSimple(UITemplateAssets.SimpleThemePath);
+            var stylish = UIThemePresets.CreateStylish(UITemplateAssets.StylishThemePath);
 
             // The default theme, loaded when no other is set. A copy of Stylish, so the
             // package's showpiece is what a project sees first; edit or replace it freely.
-            UIThemePresets.CreateStylish(UITemplateAssets.DefaultThemePath);
+            var fallback = UIThemePresets.CreateStylish(UITemplateAssets.DefaultThemePath);
 
-            AssetDatabase.SaveAssets();
+            AssetDatabase.SaveAssetIfDirty(simple);
+            AssetDatabase.SaveAssetIfDirty(stylish);
+            AssetDatabase.SaveAssetIfDirty(fallback);
             Debug.Log($"[Essential.UI] Themes are in {UITemplateAssets.ThemesFolder}; the default is {UITemplateAssets.DefaultThemePath}.");
         }
 
@@ -48,7 +50,6 @@ namespace Essential.UI.Editor
             var settings = SavePrefab(BuildSettings(audioPage, displayPage), UITemplateAssets.SettingsPath).GetComponent<MenuScreen>();
             SavePrefab(BuildPause(settings, confirm), UITemplateAssets.PausePath);
 
-            AssetDatabase.SaveAssets();
             Debug.Log($"[Essential.UI] Screen templates are in {UITemplateAssets.TemplatesFolder}.");
         }
 
@@ -67,7 +68,6 @@ namespace Essential.UI.Editor
             SavePrefab(PopupBuilder.BuildFloatText(null).gameObject, UITemplateAssets.FloatTextPath);
             SavePrefab(PopupBuilder.BuildTooltip(null).gameObject, UITemplateAssets.TooltipPath);
 
-            AssetDatabase.SaveAssets();
             Debug.Log($"[Essential.UI] Popup templates are in {UITemplateAssets.PopupsFolder}. " +
                       "Edit one, then set it on your UITheme to use it.");
         }
@@ -87,7 +87,6 @@ namespace Essential.UI.Editor
                 UITemplateAssets.EnsureFolder(System.IO.Path.GetDirectoryName(path).Replace('\\', '/'));
                 style = ScriptableObject.CreateInstance<SubtitleStyle>();
                 AssetDatabase.CreateAsset(style, path);
-                AssetDatabase.SaveAssets();
                 Debug.Log($"[Essential.UI] Created the subtitle style at {path}.");
             }
 

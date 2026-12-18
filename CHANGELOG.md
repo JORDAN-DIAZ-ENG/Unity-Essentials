@@ -4,6 +4,15 @@ All notable changes to this package are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.1] - 2026-12-18
+
+### Fixed
+
+- Rebuilding the AudioBank, and the setup menus for Audio, Juice, Debug,
+  Transition and UI, save only the assets they write. They used to save every
+  unsaved asset in the project, so unrelated files (a URP renderer, say) were
+  rewritten and showed up as changed in version control.
+
 ## [0.8.0] - 2026-12-17
 
 ### Added
