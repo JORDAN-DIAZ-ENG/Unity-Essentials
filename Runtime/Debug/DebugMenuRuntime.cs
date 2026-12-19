@@ -132,8 +132,8 @@ namespace Essential.Debugging
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Bootstrap()
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || ESSENTIAL_DEBUG_MENU
-            if (_instance != null) return;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || UNITY_7000_0_OR_NEWER || ESSENTIAL_DEBUG_MENU
+            if (!DebugMenu.IsAvailable || _instance != null) return;
 
             var host = new GameObject(GameObjectName);
             DontDestroyOnLoad(host);

@@ -3,7 +3,7 @@
 Reusable game systems that survive between projects. Built for game jams: drop the
 package in, point it at a folder of sounds, and start calling things.
 
-Requires Unity 6 (6000.0) or newer. Each system is its own assembly, so a project
+Requires Unity 6 (6000.0) or newer, including Unity 7. Each system is its own assembly, so a project
 only compiles the parts it uses.
 
 ## Modules

@@ -105,11 +105,14 @@ namespace Essential.Juice
         {
             // Scriptable render pipelines (URP, HDRP) raise the RenderPipelineManager
             // events; the built-in pipeline raises the Camera ones. Each pipeline only
-            // raises its own pair, so subscribing to both never double-applies.
+            // raises its own pair, so subscribing to both never double-applies. Unity 7
+            // removed the built-in pipeline and deprecated its events.
             RenderPipelineManager.beginCameraRendering += HandleBeginCameraRendering;
             RenderPipelineManager.endCameraRendering += HandleEndCameraRendering;
+#if !UNITY_7000_0_OR_NEWER
             Camera.onPreCull += HandlePreCull;
             Camera.onPostRender += HandlePostRender;
+#endif
 
             InstallPunchHooks();
         }
@@ -118,8 +121,10 @@ namespace Essential.Juice
         {
             RenderPipelineManager.beginCameraRendering -= HandleBeginCameraRendering;
             RenderPipelineManager.endCameraRendering -= HandleEndCameraRendering;
+#if !UNITY_7000_0_OR_NEWER
             Camera.onPreCull -= HandlePreCull;
             Camera.onPostRender -= HandlePostRender;
+#endif
 
             UninstallPunchHooks();
 

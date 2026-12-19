@@ -13,3 +13,9 @@ Thumbs.db
 .idea/
 .vs/
 *.user
+
+# Unity 7 generates these beside every assembly definition
+*.gen.csproj
+*.gen.csproj.meta
+*.gen.props
+*.gen.props.meta

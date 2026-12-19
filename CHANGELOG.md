@@ -4,6 +4,20 @@ All notable changes to this package are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.2] - 2026-12-19
+
+### Fixed
+
+- The package compiles in Unity 7, which removed the TextMeshPro resource
+  importer. Its fonts and shaders ship inside uGUI there, so nothing needs
+  importing.
+- The debug menu appears in Unity 7 development builds. Unity 7 dropped the
+  `DEVELOPMENT_BUILD` symbol and compiles development builds like release ones,
+  so the menu checks the build type at runtime there. `DebugMenu.IsAvailable` is
+  now a property instead of a constant.
+- Juice no longer subscribes to the built-in pipeline's camera events in Unity 7,
+  where they are deprecated.
+
 ## [0.8.1] - 2026-12-18
 
 ### Fixed

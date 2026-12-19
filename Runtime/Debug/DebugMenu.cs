@@ -27,12 +27,16 @@ namespace Essential.Debugging
     /// </summary>
     public static class DebugMenu
     {
+        /// <summary>
+        /// True in builds where the debug menu exists at all. Unity 7 compiles development
+        /// builds like release ones, so there the build type is checked at runtime.
+        /// </summary>
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || ESSENTIAL_DEBUG_MENU
-        /// <summary>True in builds where the debug menu exists at all.</summary>
-        public const bool IsAvailable = true;
+        public static bool IsAvailable => true;
+#elif UNITY_7000_0_OR_NEWER
+        public static bool IsAvailable => Debug.isDebugBuild;
 #else
-        /// <summary>True in builds where the debug menu exists at all.</summary>
-        public const bool IsAvailable = false;
+        public static bool IsAvailable => false;
 #endif
 
         // The package's own menus sort after the game's, so the game's tools sit at
@@ -158,7 +162,9 @@ namespace Essential.Debugging
 
         static DebugHandle Add(DebugItem item, string path, Object owner, ref int order)
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || ESSENTIAL_DEBUG_MENU
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || UNITY_7000_0_OR_NEWER || ESSENTIAL_DEBUG_MENU
+            if (!IsAvailable) return default;
+
             item.Initialize(path, owner, order++);
             _items.Add(item);
             _isStructureDirty = true;

@@ -16,7 +16,7 @@ namespace Essential.Debugging.UITools
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
         static void Register()
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || ESSENTIAL_DEBUG_MENU
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || UNITY_7000_0_OR_NEWER || ESSENTIAL_DEBUG_MENU
             DebugMenu.BuiltInButton("UI/Popups/Toast", () => Popup.Toast("Game saved"));
             DebugMenu.BuiltInButton("UI/Popups/Banner", () => Popup.Banner("WAVE 3", "Survive 60 seconds"));
             DebugMenu.BuiltInButton("UI/Popups/Confirm", () => Popup.Confirm("Is this dialog working?", () => Popup.Toast("Yes"), () => Popup.Toast("No")));

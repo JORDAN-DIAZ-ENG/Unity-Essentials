@@ -44,15 +44,18 @@ namespace Essential.UI.Editor
         /// <summary>
         /// Imports TextMeshPro's essential resources (default font, shaders, settings)
         /// if the project lacks them, without the interactive importer window. Without
-        /// them every menu label renders as nothing.
+        /// them every menu label renders as nothing. Unity 7 ships them inside uGUI and
+        /// removed the importer, so there is nothing to do there.
         /// </summary>
         public static void EnsureTextMeshProEssentials()
         {
+#if !UNITY_7000_0_OR_NEWER
             if (TMP_Settings.instance != null) return;
 
             Debug.Log("[Essential.UI] Importing TextMeshPro essential resources, which menu text needs.");
             TMP_PackageResourceImporter.ImportResources(true, false, false);
             AssetDatabase.Refresh();
+#endif
         }
     }
 }

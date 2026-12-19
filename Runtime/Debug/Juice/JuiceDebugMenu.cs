@@ -16,7 +16,7 @@ namespace Essential.Debugging.JuiceTools
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
         static void Register()
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || ESSENTIAL_DEBUG_MENU
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || UNITY_7000_0_OR_NEWER || ESSENTIAL_DEBUG_MENU
             DebugMenu.BuiltInButton("Juice/Shake/Light", () => JuiceApi.Shake(ShakeStrength.Light));
             DebugMenu.BuiltInButton("Juice/Shake/Medium", () => JuiceApi.Shake(ShakeStrength.Medium));
             DebugMenu.BuiltInButton("Juice/Shake/Heavy", () => JuiceApi.Shake(ShakeStrength.Heavy));

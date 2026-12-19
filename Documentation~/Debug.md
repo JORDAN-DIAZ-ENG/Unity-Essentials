@@ -90,6 +90,9 @@ every `DebugMenu` call does nothing and the bar is never created, so registratio
 can stay in shipping code. Add `ESSENTIAL_DEBUG_MENU` to **Player Settings >
 Scripting Define Symbols** to force it into a release build.
 
+Unity 7 compiles development builds like release ones, so there the menu code is in
+every build and checks `Debug.isDebugBuild` when the game starts.
+
 ## Settings
 
 **Tools > Essential > Debug > Set Up Debug Menu** creates

@@ -26,7 +26,7 @@ namespace Essential.Debugging.AudioTools
             _search = string.Empty;
             _scroll = Vector2.zero;
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || ESSENTIAL_DEBUG_MENU
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || UNITY_7000_0_OR_NEWER || ESSENTIAL_DEBUG_MENU
             DebugMenu.BuiltInSlider("Audio/Volume/Master", () => AudioManager.MasterVolume, value => AudioManager.MasterVolume = value, 0f, 1f);
             DebugMenu.BuiltInSlider("Audio/Volume/Effects", () => AudioManager.SfxVolume, value => AudioManager.SfxVolume = value, 0f, 1f);
             DebugMenu.BuiltInSlider("Audio/Volume/Music", () => AudioManager.BgmVolume, value => AudioManager.BgmVolume = value, 0f, 1f);
